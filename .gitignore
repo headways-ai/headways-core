@@ -1,0 +1,113 @@
+# local-only directories
+/headways-wiki-archive/
+.plans/
+
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# fumadocs-mdx codegen (regenerated on dev/build)
+apps/docs/.source/
+
+# React Router 7 generated types (regenerated on dev/build)
+.react-router/
+
+# Obsidian per-machine UI state
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+
+# production
+build/
+dist/
+
+# env files
+.env
+.env.local
+.env.*.local
+
+# turbo
+.turbo/
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+
+# macOS Finder duplicates ("file 2.tsx", "file 3.tsx", etc.)
+# These stall turbo's file hashing and hang dev startup
+*\ [0-9]*.*
+*\ [0-9]*
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# vercel
+.vercel
+
+# ide
+.idea/
+.vscode/*
+!.vscode/settings.json
+*.swp
+*.swo
+.cache/
+
+# node compile cache
+node-compile-cache/
+
+# secrets (never commit)
+.claude/settings.local.json
+.mcp.local.json
+
+# claude commands and skills (managed separately)
+.claude/
+
+# agent skills installed by `npx skills add` (managed separately)
+.agents/
+skills-lock.json
+
+# specify (local tooling)
+.specify/
+
+/local/
+.playwright-mcp/
+.playwright-cli/
+**/test-results/
+
+# terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# Provider locks are committed at the root/env level (envs/*) only. A lock that
+# appears inside a child module is a stray artifact of running init there — the
+# root env's lock is authoritative — so ignore module-level locks.
+infra/terraform/modules/**/.terraform.lock.hcl
+crash.log
+
+# prisma generated client
+packages/db/generated/
+
+# rust build artifacts
+target/
+
+# tauri generated schemas/bindings (regenerated on dev/build)
+apps/desktop/src-tauri/gen/
+
+# feature specs (local planning docs, numbered dirs only)
+storybook-static/
+
+# local-disk dev blob stores (e.g. avatar uploads when AVATAR_STORE=local)
+.dev-data/
+
+# Local port-fix backups (never commit)
+*.bak.portfix
+.gstack/

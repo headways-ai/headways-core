@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.headways.dev/extensions/v1/identity-adapter.v1.schema.json",
+  "title": "Headways Remote Identity Adapter v1",
+  "description": "Tenant-bound assertions and lifecycle commands from a separately deployed identity adapter. Core applies current membership and role rules; the adapter never writes core tables or grants platform authority.",
+  "oneOf": [
+    { "$ref": "#/$defs/assertion" },
+    { "$ref": "#/$defs/lifecycleCommand" },
+    { "$ref": "#/$defs/receipt" }
+  ],
+  "$defs": {
+    "apiVersion": { "const": "identity.headways.dev/v1" },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "role": {
+      "enum": ["owner", "admin", "member", "viewer"]
+    },
+    "errorCode": {
+      "enum": [
+        "identity.api_unsupported",
+        "identity.adapter_disabled",
+        "identity.adapter_mismatch",
+        "identity.organization_mismatch",
+        "identity.issuer_mismatch",
+        "identity.audience_mismatch",
+        "identity.invalid_time",
+        "identity.not_yet_valid",
+        "identity.expired",
+        "identity.replayed",
+        "identity.command_conflict"
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "adapterId",
+        "organizationId",
+        "issuer",
+        "audience",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersion" },
+        "adapterId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "audience": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "adapterId",
+        "organizationId",
+        "issuer",
+        "audience",
+        "compatibleCore",
+        "status"
+      ],
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersion" },
+        "adapterId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "audience": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "compatibleCore": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Semver range of core releases accepted by this adapter binding."
+        },
+        "status": { "enum": ["active", "disabled"] }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "assertionId",
+        "adapterId",
+        "organizationId",
+        "issuer",
+        "audience",
+        "issuedAt",
+        "expiresAt",
+        "subject",
+        "email"
+      ],
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersion" },
+        "kind": { "const": "IdentityAssertionV1" },
+        "assertionId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "adapterId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "audience": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "lifecycleCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "commandId",
+        "adapterId",
+        "organizationId",
+        "issuer",
+        "audience",
+        "issuedAt",
+        "expiresAt",
+        "operation"
+      ],
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersion" },
+        "kind": { "const": "IdentityLifecycleCommandV1" },
+        "commandId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "adapterId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "audience": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "operation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operation", "subject", "email", "role"],
+              "properties": {
+                "operation": { "const": "membership.upsert" },
+                "subject": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                "email": { "type": "string", "format": "email", "maxLength": 320 },
+                "displayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "role": { "$ref": "#/$defs/role" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operation", "subject"],
+              "properties": {
+                "operation": {
+                  "enum": ["membership.suspend", "membership.reactivate", "membership.remove"]
+                },
+                "subject": { "type": "string", "minLength": 1, "maxLength": 2048 }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["operation", "subject"],
+              "properties": {
+                "operation": { "const": "session.revoke" },
+                "subject": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "requestId",
+        "adapterId",
+        "organizationId",
+        "outcome",
+        "replayed",
+        "retryable"
+      ],
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersion" },
+        "kind": { "const": "IdentityAdapterReceiptV1" },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "adapterId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "outcome": { "enum": ["applied", "unchanged", "rejected"] },
+        "replayed": { "type": "boolean" },
+        "retryable": { "type": "boolean" },
+        "code": { "$ref": "#/$defs/errorCode" }
+      }
+    }
+  }
+}

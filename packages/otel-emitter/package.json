@@ -1,0 +1,36 @@
+{
+  "name": "@headways/otel-emitter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./signals": {
+      "types": "./src/signals.ts",
+      "import": "./src/signals.ts"
+    },
+    "./otlp": {
+      "types": "./src/otlp/index.ts",
+      "import": "./src/otlp/index.ts"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@headways/url-guard": "workspace:*",
+    "protobufjs": "^7.6.6"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@types/node": "^25.9.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.1"
+  }
+}

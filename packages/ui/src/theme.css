@@ -1,0 +1,701 @@
+/* ============================================================
+   Headways Design System; Token Foundation
+   Source: design-system parity (dark) + Headways warm-light palette
+   Architecture: a single flat semantic layer. Tokens hold raw hsl() values
+   directly (no primitive-scale indirection); components only use the semantic
+   names. Light lives on :root; .dark redefines the same names.
+
+   Light (default :root) values: warm hue-38° neutrals + #4AA100 brand.
+     Source: Headways warm-light palette spec
+   Dark (.dark / [data-theme='dark']) values: design-spec verbatim, except
+     brand scale which is anchored on Headways lime #B4FB6D (hue ~88°).
+     Source: design-spec-platform/packages/ui/src/theme.css + parity PRD §Final Decisions
+   ============================================================ */
+
+/* ---------------------------------------------------------
+   LAYER 1: PRIMITIVE SCALES (available globally)
+   --------------------------------------------------------- */
+/* Font smoothing; applied globally for crisp text rendering */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  /* Drives CSS light-dark() (react-shiki code themes switch with our .dark class). */
+  color-scheme: light;
+}
+
+:root {
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  --radius: 4px;
+
+  /* Spacing (4px/8px grid) */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  --spacing-3xl: 64px;
+  --spacing-4xl: 96px;
+
+  /* Elevation (warm-toned for light backgrounds) */
+  --shadow-sm: 0 1px 3px rgba(26, 38, 21, 0.04);
+  --shadow-md: 0 4px 16px rgba(26, 38, 21, 0.06);
+  --shadow-lg: 0 24px 80px -12px rgba(26, 38, 21, 0.06);
+
+  /* Typography; font stacks
+     Default (this file): Denim for headings + UI chrome, STK Bureau Serif for body prose.
+     apps/web overrides --font-body / --font-display to Denim (that surface is Denim-only).
+     JetBrains Mono: code blocks, inline code. */
+  --font-heading: 'Denim', 'General Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Denim', 'General Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'STK Bureau Serif', Georgia, serif;
+  --font-display: 'STK Bureau Serif', Georgia, serif;
+  --font-mono: var(--font-jetbrains, 'JetBrains Mono'), monospace;
+
+  /* Type scale; ports the design system's Soehne-tuned metrics (Tailwind v4 default text-* scale).
+     Substitute Denim at equivalent weight roles in apps/web. */
+  --text-3xs: 0.5625rem; /* 9px; sub-micro tier: subtle status badges */
+  --text-2xs: 0.6875rem; /* 11px; micro tier: badges, table captions, menu section labels */
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.875rem; /* 14px; design-spec body tier */
+  --text-base: 1rem; /* 16px */
+  --text-lg: 1.125rem; /* 18px */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px */
+  --text-3xl: 1.875rem; /* 30px */
+  --text-4xl: 2.25rem; /* 36px */
+  --text-5xl: 3rem; /* 48px */
+
+  --leading-xs: 1rem; /* 16px */
+  --leading-sm: 1.25rem; /* 20px */
+  --leading-base: 1.5rem; /* 24px */
+  --leading-lg: 1.75rem; /* 28px */
+  --leading-xl: 1.75rem; /* 28px */
+  --leading-2xl: 2rem; /* 32px */
+  --leading-3xl: 2.25rem; /* 36px */
+  --leading-4xl: 2.5rem; /* 40px */
+  --leading-5xl: 1; /* display tier */
+
+  /* Weight roles; design-spec uses Soehne Leicht/Buch/Kraftig/Halbfett; we map to Denim equivalents.
+
+     TWO-WEIGHT RULE (product UI): the design system uses exactly two weights.
+       Regular = 400 (--font-weight-regular) for body and everything unbolded.
+       Strong  = 600 (--font-weight-semibold, aliased as --font-weight-strong)
+       for headings and every bolded piece of typography.
+     Nothing in product UI (packages/ui, apps/web, apps/docs) renders at
+     500, 700, or 900. The light/medium/bold/heavy tokens below are kept for
+     non-product surfaces (marketing, deck) only; do NOT use them in product UI. */
+  --font-weight-light: 300; /* Denim Light    ↔ Soehne Leicht   (non-product surfaces only) */
+  --font-weight-regular: 400; /* Denim Regular  ↔ Soehne Buch */
+  --font-weight-medium: 500; /* Denim Medium   ↔ Soehne Kraftig  (non-product surfaces only) */
+  --font-weight-semibold: 600; /* Denim SemiBold ↔ Soehne Halbfett (headings + all bolded UI text) */
+  --font-weight-bold: 700; /* Denim Bold (non-product surfaces only) */
+  --font-weight-heavy: 900; /* Denim Heavy (display, non-product surfaces only) */
+  /* Alias: "Strong" is the product-UI name for the 600 semibold. Tailwind's
+     font-semibold utility maps to this alias in the app @theme inline blocks
+     (a same-name var() self-reference there would emit a circular :root
+     declaration and unset the weight, hence the alias). */
+  --font-weight-strong: var(--font-weight-semibold);
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 500ms;
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------------------------------------------------------
+   LAYER 2: SEMANTIC TOKENS; LIGHT MODE (default)
+   Warm paper neutrals (hue 38°) + #4AA100 brand (hue 92°).
+   Source: Headways warm-light palette spec
+   --------------------------------------------------------- */
+:root,
+.light,
+[data-theme='light'] {
+  /* Foreground; warm-tinted off-black; secondary/tertiary darkened for 4.5:1 on paper */
+  --foreground-default: hsl(38deg 15% 12%);
+  --foreground-light: hsl(38deg 10% 35%);
+  --foreground-lighter: hsl(38deg 8% 28%);
+  --foreground-muted: hsl(38deg 6% 38%);
+  --foreground-contrast: hsl(38deg 5% 98%);
+
+  /* Background / Surface; single warm hue family, steps toward white */
+  --background-default: hsl(38deg 18% 93.5%); /* warm paper / app canvas */
+  --background-200: hsl(38deg 14% 95%);
+  --background-alternative: hsl(38deg 10% 97%);
+  --background-alternative-200: hsl(38deg 5% 99%);
+  --background-surface-75: hsl(0deg 0% 100%); /* pure white card (deck pattern) */
+  --button-outline-bg: hsl(
+    0deg 0% 100%
+  ); /* outline button fill: white in light, transparent in dark */
+  --background-surface-100: hsl(38deg 10% 98%);
+  --background-surface-200: hsl(38deg 12% 96%);
+  --background-surface-300: hsl(38deg 14% 94%);
+  --skeleton-highlight: hsl(38deg 24% 99%);
+  --background-surface-400: hsl(38deg 16% 91%);
+  --background-muted: hsl(38deg 12% 95.5%);
+  --background-selection: hsl(38deg 14% 91%);
+  --background-control: hsl(38deg 12% 96%);
+  --background-overlay: hsl(0deg 0% 100%); /* dropdowns/popovers: pure white in light */
+  --background-overlay-hover: hsl(38deg 12% 95%);
+  /* Modal scrim behind dialogs/sheets: always black, light AND dark mode. */
+  --background-scrim: hsl(0deg 0% 0% / 50%);
+  --background-card-hover: hsl(
+    38deg 10% 98%
+  ); /* clickable-card hover tint: barely tinted lift off pure white */
+  --background-button: hsl(38deg 10% 97%);
+  --background-dash-sidebar: hsl(38deg 12% 96.5%);
+  --background-dash-canvas: hsl(38deg 16% 93%);
+
+  /* Multiplayer-AI: highlight backdrop for accepted suggestion ranges.
+     Full brand green so an applied edit reads as a confident, intentional
+     accent on the paper card. Renders with mix-blend-multiply downstream. */
+  --background-suggestion-accepted: var(--brand-default);
+
+  /* Multiplayer-AI: highlight backdrop for the pinned anchor (the text
+     range currently bound to an open or unaccepted agent thread). Uses the
+     soft brand hover tint so an in-flight conversation reads as quieter
+     than an accepted edit. Also rendered with multiply. */
+  --background-suggestion-pinned: var(--brand-300);
+
+  /* Multiplayer-AI: highlight backdrop for agent-proposed sweep changes
+     (the agent went through the skill and surfaced an edit on its own).
+     Soft violet so it reads as distinct from user-driven conversation
+     anchors (brand green). Multiply blend keeps text readable. */
+  --background-suggestion-agent: var(--badge-violet);
+
+  /* Inset control surface; alpha overlays that darken whatever chrome they sit
+     on (the workspace selector pill in the sidebar header). */
+  --background-inset: rgb(0 0 0 / 0.04);
+  --background-inset-hover: rgb(0 0 0 / 0.09);
+  --border-inset: rgb(0 0 0 / 0.1);
+
+  /* Border; anchor on #e6e6d7 = hsl(38deg 18% 83%); control darkened to 56% for 3:1 on white */
+  --border-default: hsl(38deg 18% 83%);
+  --border-muted: hsl(38deg 14% 88%);
+  --border-secondary: hsl(38deg 14% 88%);
+  --border-control: hsl(38deg 14% 56%);
+  --border-control-hover: hsl(38deg 16% 48%);
+  --border-control-focus: var(--brand-500); /* 3:1 on both paper and white */
+  --border-alternative: hsl(38deg 15% 86%);
+  --border-strong: hsl(38deg 16% 80%);
+  --border-stronger: hsl(38deg 18% 66%);
+  --border-button: hsl(38deg 16% 84%);
+  --border-button-hover: hsl(38deg 18% 78%);
+
+  /* Brand (hue 92°; #4AA100 anchor, NON-NEGOTIABLE)
+     Usage: brand-default = fills/accents/large text (3:1); brand-500 = 1.4.11 components on paper;
+     brand-600 = all body-size brand text. Never set body copy in brand-default. */
+  --brand-default: hsl(92deg 100% 32%); /* = #4AA100 */
+  --brand-link: hsl(92deg 100% 19%); /* body links, 7.5:1 on white */
+  --brand-200: hsl(92deg 60% 93%); /* pale pill bg */
+  --brand-300: hsl(92deg 55% 85%); /* hover tint */
+  --brand-400: hsl(92deg 65% 65%); /* decorative only */
+  --brand-500: hsl(92deg 90% 30%); /* 3:1-safe; focus rings, icons, charts */
+  --brand-600: hsl(92deg 100% 22%); /* body-size brand text (4.5:1) */
+  /* -700: alert/inline-state text. Darker than -600 for stronger contrast on
+     -200 backgrounds, but kept off the foreground default so the color
+     identity stays readable as the brand hue, not as body copy. */
+  --brand-700: hsl(92deg 100% 14%);
+
+  /* Destructive */
+  --destructive-default: hsl(10.2deg 77.9% 53.9%);
+  --destructive-200: #fff0ee;
+  --destructive-300: hsl(7.1deg 100% 96.7%);
+  --destructive-400: hsl(7.1deg 91.3% 91%);
+  --destructive-500: hsl(10.4deg 77.1% 79.4%);
+  --destructive-600: hsl(9.9deg 82% 43.5%);
+  --destructive-700: hsl(9.9deg 70% 30%);
+
+  /* Warning */
+  --warning-default: hsl(30.3deg 80.3% 47.8%);
+  --warning-200: #fff4d5;
+  --warning-300: hsl(44.3deg 100% 91.8%);
+  --warning-400: hsl(41.9deg 100% 81.8%);
+  --warning-500: hsl(36.3deg 85.7% 67.1%);
+  --warning-600: hsl(30.3deg 80.3% 47.8%);
+  --warning-700: hsl(30deg 80% 30%);
+
+  /* Info (S3; for callouts, banners, action cards). Hue 210° blue family.
+     Light values constructed to mirror warning structure: default = 4.5:1 on white,
+     200 = pale tint for backgrounds, 600 = mid-tone for body text. */
+  --info-default: hsl(210deg 60% 44%);
+  --info-200: hsl(210deg 80% 93%);
+  --info-300: hsl(210deg 70% 86%);
+  --info-600: hsl(210deg 60% 36%);
+  --info-foreground: hsl(210deg 60% 36%);
+
+  /* Success alert surface — fill, border, and title/icon foreground (must hit 4.5:1). */
+  --success-200: hsl(92deg 60% 93%);
+  --success-alert-border: #a2e06c;
+  --success-foreground: #347000;
+  /* Alert emphasis borders + destructive foreground — alert-only. */
+  --destructive-alert-border: #f3b0a2;
+  --destructive-alert-foreground: #ca3214;
+  --warning-alert-border: #f3ba63;
+  --warning-alert-foreground: hsl(
+    30deg 80% 30%
+  ); /* AA on --warning-200 (#fff4d5); brighter --warning-foreground fails contrast here */
+  --info-alert-border: #a1caf3;
+  --warning-foreground: hsl(30.3deg 80.3% 47.8%);
+
+  /* shadcn/ui alias tokens */
+  --background: var(--background-default);
+  --foreground: var(--foreground-default);
+  --primary: var(--brand-default); /* light mode primary = #4AA100 fill, mirrors dark */
+  --primary-foreground: hsl(0deg 0% 98%); /* white text on green button */
+  --secondary: var(--background-surface-300);
+  --secondary-foreground: var(--foreground-default);
+  --muted: var(--background-muted);
+  --muted-foreground: var(--foreground-muted);
+  --accent: var(--background-surface-200);
+  --accent-foreground: var(--foreground-default);
+  --popover: var(--background-overlay);
+  --popover-foreground: var(--foreground-default);
+  --card: var(--background-surface-75);
+  --card-foreground: var(--foreground-default);
+  --destructive: var(--destructive-default);
+  --destructive-foreground: var(--foreground-contrast);
+  --border: var(--border-default);
+  --input: var(--border-control);
+  --ring: var(--brand-500); /* focus ring passes 3:1 on both surfaces */
+  --radius: 4px;
+  /* Categorical hues, stable across themes: green blue orange purple red teal. */
+  --chart-1: hsl(135deg 55% 30%);
+  --chart-2: hsl(200deg 70% 34%);
+  --chart-3: hsl(30deg 80% 38%);
+  --chart-4: hsl(280deg 55% 40%);
+  --chart-5: hsl(10deg 78% 44%);
+  --chart-6: hsl(160deg 70% 32%);
+}
+
+/* Chart series legend (recharts) — token-styled, shared by line/bar chart cards. */
+.recharts-legend-wrapper {
+  font-size: 11px;
+  line-height: 1;
+  padding-top: 8px;
+}
+.recharts-legend-item {
+  color: var(--foreground-light) !important;
+  margin-right: 12px !important;
+}
+.recharts-legend-item-text {
+  color: var(--foreground-light) !important;
+}
+.recharts-default-legend {
+  margin: 0 !important;
+}
+
+/* ---------------------------------------------------------
+   LAYER 2: SEMANTIC TOKENS; DARK MODE
+   design-spec verbatim, except brand scale anchored on #B4FB6D (hue 88°).
+   deep-dark mapped to the same values (design-spec has no separate scale).
+   Source: design-spec-platform/packages/ui/src/theme.css
+   --------------------------------------------------------- */
+.dark,
+[data-theme='dark'],
+[data-theme='deep-dark'],
+.deep-dark {
+  color-scheme: dark;
+  /* Same warm ink as light, at an alpha that still reads on a dark page. */
+  --shadow-sm: 0 1px 3px rgba(26, 38, 21, 0.5);
+  --shadow-md: 0 4px 16px rgba(26, 38, 21, 0.4);
+  --shadow-lg: 0 24px 80px -12px rgba(26, 38, 21, 0.45);
+  /* Foreground */
+  --foreground-default: hsl(0deg 0% 98%);
+  --foreground-light: hsl(0deg 0% 70.6%);
+  --foreground-lighter: hsl(0deg 0% 70.6%);
+  --foreground-muted: hsl(0deg 0% 70.6%);
+  --foreground-contrast: hsl(0deg 0% 100%);
+
+  /* Background */
+  --background-default: hsl(0deg 0% 7.1%);
+  --background-200: hsl(0deg 0% 9%);
+  --background-alternative: hsl(0deg 0% 5.9%);
+  --background-alternative-200: hsl(0deg 0% 11%);
+  --background-surface-75: hsl(0deg 0% 9%);
+  --button-outline-bg: transparent; /* outline buttons show their surface; border carries the shape */
+  --background-surface-100: hsl(0deg 0% 12.2%);
+  --background-surface-200: hsl(0deg 0% 12.9%);
+  --background-surface-300: hsl(0deg 0% 16.1%);
+  --skeleton-highlight: hsl(0deg 0% 26%);
+  --background-surface-400: hsl(0deg 0% 16.1%);
+  --background-muted: hsl(0deg 0% 14.1%);
+  --background-selection: hsl(0deg 0% 19.2%);
+  --background-control: hsl(0deg 0% 14.1%);
+  --background-overlay: hsl(0deg 0% 14.1%);
+  --background-overlay-hover: hsl(0deg 0% 18%);
+  /* Darker than overlay-hover: card surfaces hover subtler than menu items */
+  --background-card-hover: hsl(0deg 0% 15%);
+  --background-button: hsl(0deg 0% 18%);
+  --background-dash-sidebar: hsl(0deg 0% 9%);
+  --background-dash-canvas: hsl(0deg 0% 7.1%);
+
+  /* Multiplayer-AI: highlight backdrop for accepted suggestion ranges.
+     Full brand lime in dark mode; reads as a confident accent next to
+     pinned conversations that use the quieter brand-300 tint. */
+  --background-suggestion-accepted: var(--brand-default);
+
+  /* Multiplayer-AI: highlight backdrop for the pinned anchor in dark
+     mode. Brand-300 = deep-green hover tint, intentionally quieter than
+     accepted so an in-flight conversation reads as secondary. */
+  --background-suggestion-pinned: var(--brand-300);
+
+  /* Multiplayer-AI: highlight backdrop for agent-proposed sweep changes
+     in dark mode. Violet-keyed so it stays distinct from the brand-green
+     conversation anchors next to it. */
+  --background-suggestion-agent: var(--badge-violet);
+
+  /* Inset control surface; reference recipe: black overlay over the chrome,
+     white hairline border. */
+  --background-inset: rgb(0 0 0 / 0.2);
+  --background-inset-hover: rgb(0 0 0 / 0.4);
+  --border-inset: rgb(255 255 255 / 0.1);
+
+  /* Border */
+  --border-default: hsl(0deg 0% 18%);
+  --border-muted: hsl(0deg 0% 14.1%);
+  --border-secondary: hsl(0deg 0% 14.1%);
+  --border-control: hsl(0deg 0% 22.4%);
+  --border-control-hover: hsl(
+    0deg 0% 31.4%
+  ); /* derived: midway between control and button-hover for parity with light-mode pattern */
+  --border-control-focus: var(--brand-default);
+  --border-alternative: hsl(0deg 0% 26.7%);
+  --border-strong: hsl(0deg 0% 21.2%);
+  --border-stronger: hsl(0deg 0% 27.1%);
+  --border-button: hsl(0deg 0% 24.3%);
+  --border-button-hover: hsl(0deg 0% 31.4%);
+  --border-input: hsl(0deg 0% 10%);
+
+  /* Brand (Headways exception; anchored on #B4FB6D lime, hue ~88°)
+     Scale shape mirrors design-spec dark (well-tier 200..500, accent 600). */
+  --brand-default: hsl(88deg 95% 71%); /* = #B4FB6D */
+  --brand-link: hsl(88deg 85% 65%);
+  --brand-200: hsl(88deg 100% 3%);
+  --brand-300: hsl(88deg 100% 8%);
+  --brand-400: hsl(88deg 100% 12%);
+  --brand-500: hsl(88deg 100% 20%);
+  --brand-600: hsl(88deg 80% 78%);
+  /* -700: alert/inline-state text in dark mode. Lifted past -600 so the
+     hue still reads as the brand against the very dark -200 backdrop. */
+  --brand-700: hsl(88deg 85% 88%);
+
+  /* Destructive */
+  --destructive-default: hsl(10.2deg 77.9% 53.9%);
+  --destructive-200: hsl(8deg 100% 8%);
+  --destructive-300: hsl(7.5deg 51.3% 15.3%);
+  --destructive-400: hsl(6.7deg 60% 20.6%);
+  --destructive-500: hsl(7.9deg 71.6% 29%);
+  --destructive-600: hsl(9.7deg 85.2% 62.9%);
+  --destructive-700: hsl(9.7deg 90% 78%);
+
+  /* Warning (design-spec verbatim; vibrant amber/yellow) */
+  --warning-default: hsl(45deg 100% 51%);
+  --warning-200: hsl(40deg 100% 8%);
+  --warning-300: hsl(42deg 100% 12%);
+  --warning-400: hsl(43deg 100% 16%);
+  --warning-500: hsl(44deg 100% 24%);
+  --warning-600: hsl(45deg 100% 51%);
+  --warning-700: hsl(45deg 100% 70%);
+
+  /* Info (S3; dark mode, follows warning structure: pale = dark fill, default = bright body) */
+  --info-default: hsl(210deg 90% 65%);
+  --info-200: hsl(210deg 100% 8%);
+  --info-300: hsl(210deg 100% 12%);
+  --info-600: hsl(210deg 90% 75%);
+  --info-foreground: hsl(210deg 90% 75%);
+
+  /* Success alert surface — fill, border, and title/icon foreground. */
+  --success-200: hsl(88deg 100% 8%); /* #162900 */
+  --success-alert-border: hsl(88deg 100% 20%); /* #366600 */
+  --success-foreground: var(--brand-700);
+  /* Alert emphasis borders + destructive foreground — alert-only. */
+  --destructive-alert-border: hsl(8deg 72% 29%); /* #7F2315 */
+  --destructive-alert-foreground: var(--destructive-700);
+  --warning-alert-border: hsl(44deg 100% 24%); /* #7A5A00 */
+  --warning-alert-foreground: hsl(
+    45deg 100% 70%
+  ); /* matches --warning-700; passes on dark --warning-200 */
+  --info-alert-border: #004283;
+  --warning-foreground: hsl(45deg 100% 51%);
+
+  /* shadcn/ui alias tokens */
+  --background: var(--background-default);
+  --foreground: var(--foreground-default);
+  --primary: var(--brand-default); /* dark mode primary = #B4FB6D fill */
+  --primary-foreground: hsl(88deg 80% 10%); /* dark green text on lime button */
+  --secondary: var(--background-surface-300);
+  --secondary-foreground: var(--foreground-default);
+  --muted: var(--background-muted);
+  --muted-foreground: var(--foreground-muted);
+  --accent: var(--background-surface-200);
+  --accent-foreground: var(--foreground-default);
+  --popover: var(--background-overlay);
+  --popover-foreground: var(--foreground-default);
+  /* Midpoint between background (7.1%) and surface-100 (12.2%): cards sit
+     closer to the canvas in dark mode. */
+  --card: hsl(0deg 0% 9.7%);
+  --card-foreground: var(--foreground-default);
+  --destructive: var(--destructive-default);
+  --destructive-foreground: var(--foreground-contrast);
+  --border: var(--border-default);
+  --input: var(--border-control);
+  --ring: var(--brand-default);
+  /* Same hue order as light, lightened for dark surfaces: green blue orange purple red teal. */
+  --chart-1: hsl(135deg 50% 52%);
+  --chart-2: hsl(200deg 70% 58%);
+  --chart-3: hsl(30deg 85% 57%);
+  --chart-4: hsl(280deg 55% 66%);
+  --chart-5: hsl(10deg 78% 60%);
+  --chart-6: hsl(160deg 60% 50%);
+}
+
+/* ── Fixed palettes (fixed palette, mode-invariant) ──
+   Badge palette + log status colors. Exact ported values, expressed as
+   tokens so components stay free of hardcoded colors (audit:tokens). */
+:root {
+  /* The badge palette variants now use the chart tokens (--chart-1..6); the
+     old per-hue badge fills are gone. Only the colors still consumed outside
+     the badge survive: --badge-blue(+-dark) on a dark-mode checkbox border/text
+     (SkillCard, skills index) and --badge-violet(+-dark) on the suggestion-agent
+     surface + change-highlight overlay. The `-dark` pair is held at 50% alpha so
+     the border lands halfway between text and background. */
+  --badge-blue: hsl(223.1deg 94.1% 73.3%);
+  --badge-violet: hsl(285.2deg 69.9% 73.9%);
+  --badge-blue-dark: color-mix(in srgb, var(--badge-blue) 50%, transparent);
+  --badge-violet-dark: color-mix(in srgb, var(--badge-violet) 50%, transparent);
+  --badge-ink: hsl(0deg 0% 8.6%);
+  --badge-black-border: hsl(0deg 0% 22.7%);
+  --badge-black-bg: hsl(210deg 2.3% 16.9%);
+  /* Chip label cap: keeps long file/artifact names from sizing chips in
+     composer + message bubbles. Fixed palette — same in both themes. */
+  --chip-max-w: 16rem;
+  --log-ok: hsl(153.8deg 54.8% 45.1%);
+  --log-warning: hsl(37.7deg 92.1% 50.2%);
+  --log-error: hsl(3.9deg 86% 58%);
+}
+
+/* Accordion height animation. Radix measures content into
+   --radix-accordion-content-height; the animate-accordion-* utilities are
+   mapped per app (300ms ease-in-out, matching the trigger chevron). */
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+/* Shimmer sweep: used by AIShimmerButton. A white-alpha highlight scans across
+   the button surface every 1.2s. Paused under prefers-reduced-motion via the
+   .ai-shimmer-button utility class below. */
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+.ai-shimmer-sweep {
+  animation: shimmer-sweep 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-shimmer-sweep {
+    animation: none;
+  }
+}
+
+/* Text shimmer: a brighter band sweeps across muted text to signal an active
+   ("Working") agent run. Background-clipped gradient with an animated
+   background-position; the high-contrast stop is the moving highlight. Honors
+   reduced-motion by parking on the muted base color. */
+@keyframes text-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.text-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--foreground-muted) 0%,
+    var(--foreground-muted) 44%,
+    var(--foreground-default) 50%,
+    var(--foreground-muted) 56%,
+    var(--foreground-muted) 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: text-shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer {
+    animation: none;
+    background-image: none;
+    color: var(--foreground-lighter);
+    -webkit-text-fill-color: var(--foreground-lighter);
+  }
+}
+
+/* Drawer (formerly Sheet) enter/exit. Tailwind v4 here has no
+   tailwindcss-animate, so the Radix `animate-in` / `slide-in-from-*` utilities
+   are no-ops and the panel snapped to its final position instead of sliding.
+   These are the real keyframes; the component applies them per side via the
+   `animate-drawer-*` utilities below. The animations MUST be registered as
+   `--animate-*` theme vars (not just referenced by arbitrary `animate-[...]`
+   utilities) — Tailwind v4 only retains `@keyframes` that a used theme
+   animation names, so unreferenced keyframes get tree-shaken and the panel
+   shows no motion. `both`/`forwards` hold the start/end frame so Radix Presence
+   can play the exit before unmounting without a flash. The overlay scrim fades
+   on its own pair. */
+@theme {
+  --animate-drawer-overlay-in: drawer-overlay-in 300ms ease-in-out both;
+  --animate-drawer-overlay-out: drawer-overlay-out 300ms ease-in-out forwards;
+  --animate-drawer-in-right: drawer-in-right 500ms ease-in-out both;
+  --animate-drawer-out-right: drawer-out-right 300ms ease-in-out forwards;
+  --animate-drawer-in-left: drawer-in-left 500ms ease-in-out both;
+  --animate-drawer-out-left: drawer-out-left 300ms ease-in-out forwards;
+  --animate-drawer-in-top: drawer-in-top 500ms ease-in-out both;
+  --animate-drawer-out-top: drawer-out-top 300ms ease-in-out forwards;
+  --animate-drawer-in-bottom: drawer-in-bottom 500ms ease-in-out both;
+  --animate-drawer-out-bottom: drawer-out-bottom 300ms ease-in-out forwards;
+}
+@keyframes drawer-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drawer-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes drawer-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes drawer-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes drawer-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes drawer-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-in-top {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes drawer-out-top {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes drawer-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes drawer-out-bottom {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Skeleton shimmer: a lighter band sweeps left-to-right across the placeholder
+   surface via an ::after overlay. Highlight token adapts per theme; paused
+   under prefers-reduced-motion. */
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--background-surface-300);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-highlight), transparent);
+  animation: skeleton-shimmer 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+  }
+}

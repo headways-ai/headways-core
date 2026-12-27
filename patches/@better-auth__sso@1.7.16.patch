@@ -1,0 +1,222 @@
+diff --git a/dist/index-BvKzNnKP.d.mts b/dist/index-BvKzNnKP.d.mts
+index 401c2cd5136d06281255e8c4242a87a7e350e68a..187b2769640eb73bdfcf26ad080b6e68e114b6e2 100644
+--- a/dist/index-BvKzNnKP.d.mts
++++ b/dist/index-BvKzNnKP.d.mts
+@@ -322,7 +322,51 @@ type SSOProviderMutationGuardInput = (BaseSSOProviderMutationGuardInput & {
+ interface SSOProviderMutationGuardContext {
+   database: DBTransactionAdapter;
+ }
++interface EnterpriseValidatedIdentity {
++  organizationId: string | null;
++  providerId: string;
++  providerRevisionId: string | null;
++  protocol: "oidc" | "saml";
++  issuer: string;
++  stableSubject: string;
++  workEmail: string;
++  name: string | null;
++  validatedAt: Date;
++}
++interface EnterpriseOption {
++  /**
++   * Runs the authoritative enterprise completion before any account/User/
++   * session write. Returning `{ allow: false }` (or throwing with a `.code`)
++   * aborts the stock write path: no row is written and no cookie is issued.
++   */
++  beforeWrite?: ((identity: EnterpriseValidatedIdentity, ctx: {
++    ctx: any;
++    isTrustedProvider: boolean;
++  }) => Awaitable<{
++    allow: boolean;
++    code?: string;
++  } | void>) | undefined;
++  /**
++   * When provided, session issuance is delegated to this issuer instead of the
++   * stock `setSessionCookie`, so the cookie is set only after the completion
++   * commit. Build one with `createEnterpriseSessionIssuer(ctx)`.
++   */
++  sessionIssuer?: ((args: {
++    ctx: any;
++    session: {
++      id: string;
++      token: string;
++      expiresAt: Date;
++    } & Record<string, any>;
++    user: User & Record<string, any>;
++    protocol: "oidc" | "saml";
++  }) => Awaitable<void>) | undefined;
++}
+ interface SSOOptions {
++  /**
++   * Headways patch: enterprise pre-write/session-issuance seam.
++   */
++  enterprise?: EnterpriseOption | undefined;
+   /**
+    * Resolve a verified provider identity to a Better Auth user.
+    *
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 2932e92a40051608e3f4fc93de05f0a9d7b8bd02..1500850980e368f80dfe53a8b10b739087cebea8 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -1,2 +1,22 @@
+ import { A as SAMLIdentityProviderMetadata, B as SSOUserResolutionContext, C as deriveSAMLIdentityProviderEntityID, D as DEFAULT_MAX_SAML_RESPONSE_SIZE, E as DEFAULT_MAX_SAML_METADATA_SIZE, F as SSOProviderMutationGuardInput, G as DigestAlgorithm, H as AlgorithmValidationOptions, I as SSOProviderReference, K as KeyEncryptionAlgorithm, L as SSOProviderUserProfile, M as SSOOptions, N as SSOProvider, O as OIDCConfig, P as SSOProviderMutationGuardContext, R as SSOSAMLUserResolutionInput, S as SAMLServiceProviderPolicy, T as DEFAULT_CLOCK_SKEW_MS, U as DataEncryptionAlgorithm, V as SSOUserResolutionInput, W as DeprecatedAlgorithmBehavior, _ as REQUIRED_DISCOVERY_FIELDS, a as fetchDiscoveryDocument, b as TimestampValidationOptions, c as normalizeUrl, d as validateDiscoveryUrl, f as DiscoverOIDCConfigParams, g as OIDCDiscoveryDocument, h as HydratedOIDCConfig, i as discoverOIDCConfig, j as SSOOIDCUserResolutionInput, k as SAMLConfig, l as selectTokenEndpointAuthMethod, m as DiscoveryErrorCode, n as sso, o as needsRuntimeDiscovery, p as DiscoveryError, q as SignatureAlgorithm, r as computeDiscoveryUrl, s as normalizeDiscoveryUrls, t as SSOPlugin, u as validateDiscoveryDocument, v as RequiredDiscoveryField, w as deriveSAMLServiceProviderPolicy, x as validateSAMLTimestamp, y as SAMLConditions, z as SSOUserResolution } from "./index-BvKzNnKP.mjs";
+-export { type AlgorithmValidationOptions, DEFAULT_CLOCK_SKEW_MS, DEFAULT_MAX_SAML_METADATA_SIZE, DEFAULT_MAX_SAML_RESPONSE_SIZE, DataEncryptionAlgorithm, type DeprecatedAlgorithmBehavior, DigestAlgorithm, type DiscoverOIDCConfigParams, DiscoveryError, type DiscoveryErrorCode, type HydratedOIDCConfig, KeyEncryptionAlgorithm, type OIDCConfig, type OIDCDiscoveryDocument, REQUIRED_DISCOVERY_FIELDS, type RequiredDiscoveryField, type SAMLConditions, type SAMLConfig, type SAMLIdentityProviderMetadata, type SAMLServiceProviderPolicy, type SSOOIDCUserResolutionInput, type SSOOptions, SSOPlugin, type SSOProvider, type SSOProviderMutationGuardContext, type SSOProviderMutationGuardInput, type SSOProviderReference, type SSOProviderUserProfile, type SSOSAMLUserResolutionInput, type SSOUserResolution, type SSOUserResolutionContext, type SSOUserResolutionInput, SignatureAlgorithm, type TimestampValidationOptions, computeDiscoveryUrl, deriveSAMLIdentityProviderEntityID, deriveSAMLServiceProviderPolicy, discoverOIDCConfig, fetchDiscoveryDocument, needsRuntimeDiscovery, normalizeDiscoveryUrls, normalizeUrl, selectTokenEndpointAuthMethod, sso, validateDiscoveryDocument, validateDiscoveryUrl, validateSAMLTimestamp };
+\ No newline at end of file
++/**
++ * Headways patch: build a per-request enterprise session issuer from a Better
++ * Auth endpoint context. Session/account writes and the auth cookie live behind
++ * this seam so the enterprise completion commit is the only path that issues
++ * ordinary access.
++ */
++declare function createEnterpriseSessionIssuer(ctx: unknown): {
++  resolveCurrentSession(): Promise<{
++    sessionId: string;
++    userId: string;
++    email: string;
++  } | null>;
++  issueSession(args: {
++    identity: unknown;
++    completion: {
++      userId: string;
++    } & Record<string, unknown>;
++    destination?: string;
++  }): Promise<Response>;
++};
++export { type AlgorithmValidationOptions, DEFAULT_CLOCK_SKEW_MS, DEFAULT_MAX_SAML_METADATA_SIZE, DEFAULT_MAX_SAML_RESPONSE_SIZE, DataEncryptionAlgorithm, type DeprecatedAlgorithmBehavior, DigestAlgorithm, type DiscoverOIDCConfigParams, DiscoveryError, type DiscoveryErrorCode, type HydratedOIDCConfig, KeyEncryptionAlgorithm, type OIDCConfig, type OIDCDiscoveryDocument, REQUIRED_DISCOVERY_FIELDS, type RequiredDiscoveryField, type SAMLConditions, type SAMLConfig, type SAMLIdentityProviderMetadata, type SAMLServiceProviderPolicy, type SSOOIDCUserResolutionInput, type SSOOptions, SSOPlugin, type SSOProvider, type SSOProviderMutationGuardContext, type SSOProviderMutationGuardInput, type SSOProviderReference, type SSOProviderUserProfile, type SSOSAMLUserResolutionInput, type SSOUserResolution, type SSOUserResolutionContext, type SSOUserResolutionInput, SignatureAlgorithm, type TimestampValidationOptions, computeDiscoveryUrl, createEnterpriseSessionIssuer, deriveSAMLIdentityProviderEntityID, deriveSAMLServiceProviderPolicy, discoverOIDCConfig, fetchDiscoveryDocument, needsRuntimeDiscovery, normalizeDiscoveryUrls, normalizeUrl, selectTokenEndpointAuthMethod, sso, validateDiscoveryDocument, validateDiscoveryUrl, validateSAMLTimestamp };
+\ No newline at end of file
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 36dc6217df8018644e7bd5db8a5f1d6e6f29a564..8b3d51ee2d1d732487f02a34d9b05b17e6e45c95 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -3030,6 +3030,27 @@ async function processSAMLResponse(ctx, params, options) {
+ 	const isTrustedProvider = "domainVerified" in provider && !!provider.domainVerified && validateEmailDomain(userInfo.email, provider.domain);
+ 	const callbackUrl = redirectCandidates.some(Boolean) ? samlRedirectUrl : ctx.context.baseURL;
+ 	const errorUrl = samlErrorRedirectUrl;
++	if (options?.enterprise?.beforeWrite) {
++		const validated = {
++			organizationId: provider.organizationId ?? null,
++			providerId,
++			providerRevisionId: providerReference.authenticationConfigurationFingerprint,
++			protocol: "saml",
++			issuer,
++			stableSubject: userInfo.id,
++			workEmail: userInfo.email,
++			name: userInfo.name ?? null,
++			validatedAt: /* @__PURE__ */ new Date()
++		};
++		let verdict;
++		try {
++			verdict = await options.enterprise.beforeWrite(/** @type {any} */ (validated), { ctx, isTrustedProvider });
++		} catch (e) {
++			const code = e && typeof e === "object" && "code" in e ? String(e.code) : "identity_conflict";
++			throw ctx.redirect(buildSAMLRedirectUrl(errorUrl, { error: code }));
++		}
++		if (verdict && verdict.allow === false) throw ctx.redirect(buildSAMLRedirectUrl(errorUrl, { error: verdict.code ?? "identity_conflict" }));
++	}
+ 	let result;
+ 	try {
+ 		if (options?.resolveUser) {
+@@ -3119,7 +3140,13 @@ async function processSAMLResponse(ctx, params, options) {
+ 		provisioningOptions: options?.organizationProvisioning
+ 	});
+ 	if ("accountCookie" in result && result.accountCookie) await setAccountCookie(ctx, result.accountCookie);
+-	await setSessionCookie(ctx, {
++	if (options?.enterprise?.sessionIssuer) await options.enterprise.sessionIssuer({
++		ctx,
++		session,
++		user,
++		protocol: "saml"
++	});
++	else await setSessionCookie(ctx, {
+ 		session,
+ 		user
+ 	});
+@@ -3975,6 +4002,27 @@ async function handleOIDCCallback(ctx, options, providerId, stateData, parsedPro
+ 		accountId: userInfoId
+ 	};
+ 	const isTrustedProvider = "domainVerified" in provider && provider.domainVerified === true && validateEmailDomain(userInfoEmail, provider.domain);
++	if (options?.enterprise?.beforeWrite) {
++		const validated = {
++			organizationId: provider.organizationId ?? null,
++			providerId: provider.providerId,
++			providerRevisionId: acceptedProviderReference.authenticationConfigurationFingerprint,
++			protocol: "oidc",
++			issuer: verifiedIdToken && readStringClaim(verifiedIdToken.payload, "iss") || provider.issuer,
++			stableSubject: userInfoId,
++			workEmail: userInfoEmail,
++			name: typeof userInfo.name === "string" ? userInfo.name : null,
++			validatedAt: /* @__PURE__ */ new Date()
++		};
++		let verdict;
++		try {
++			verdict = await options.enterprise.beforeWrite(/** @type {any} */ (validated), { ctx, isTrustedProvider });
++		} catch (e) {
++			const code = e && typeof e === "object" && "code" in e ? String(e.code) : "identity_conflict";
++			return redirectOIDCError(code);
++		}
++		if (verdict && verdict.allow === false) return redirectOIDCError(verdict.code ?? "identity_conflict");
++	}
+ 	let linked;
+ 	try {
+ 		if (options?.resolveUser) {
+@@ -4073,7 +4121,13 @@ async function handleOIDCCallback(ctx, options, providerId, stateData, parsedPro
+ 		provisioningOptions: options?.organizationProvisioning
+ 	});
+ 	if ("accountCookie" in linked && linked.accountCookie) await setAccountCookie(ctx, linked.accountCookie);
+-	await setSessionCookie(ctx, {
++	if (options?.enterprise?.sessionIssuer) await options.enterprise.sessionIssuer({
++		ctx,
++		session,
++		user,
++		protocol: "oidc"
++	});
++	else await setSessionCookie(ctx, {
+ 		session,
+ 		user
+ 	});
+@@ -4506,6 +4560,39 @@ function assertNoAdditionalFieldCollisions(options) {
+ 		if (builtInFieldNames.has(fieldName)) throw new Error(`ssoProvider additional field "${key}" maps to built-in field "${fieldName}"`);
+ 	}
+ }
++/**
++* Headways patch: build a per-request enterprise session issuer from a Better
++* Auth endpoint context. Session/account writes and the auth cookie live behind
++* this seam so the enterprise completion (which commits first) is the only path
++* that issues ordinary access. Wired by @headways/auth's control plugin.
++*/
++function createEnterpriseSessionIssuer(ctx) {
++	return {
++		async resolveCurrentSession() {
++			try {
++				const current = await getSessionFromCtx(ctx);
++				if (!current?.session?.id || !current.user?.id) return null;
++				return {
++					sessionId: current.session.id,
++					userId: current.user.id,
++					email: current.user.email ?? ""
++				};
++			} catch {
++				return null;
++			}
++		},
++		async issueSession({ identity, completion, destination }) {
++			const adapter = ctx.context.internalAdapter;
++			const userId = completion && completion.userId ? completion.userId : identity && identity.userId;
++			if (!userId) throw new APIError("INTERNAL_SERVER_ERROR", { message: "enterprise completion did not resolve a user" });
++			const user = await adapter.findUserById(userId);
++			if (!user) throw new APIError("INTERNAL_SERVER_ERROR", { message: "enterprise completion user missing" });
++			const session = await adapter.createSession(userId);
++			await setSessionCookie(ctx, { session, user });
++			return ctx.redirect(destination || "/");
++		}
++	};
++}
+ function sso(options) {
+ 	assertNoAdditionalFieldCollisions(options);
+ 	const optionsWithStore = options;
+@@ -4630,4 +4717,4 @@ function sso(options) {
+ 	};
+ }
+ //#endregion
+-export { DEFAULT_CLOCK_SKEW_MS, DEFAULT_MAX_SAML_METADATA_SIZE, DEFAULT_MAX_SAML_RESPONSE_SIZE, DataEncryptionAlgorithm, DigestAlgorithm, DiscoveryError, KeyEncryptionAlgorithm, REQUIRED_DISCOVERY_FIELDS, SignatureAlgorithm, computeDiscoveryUrl, deriveSAMLIdentityProviderEntityID, deriveSAMLServiceProviderPolicy, discoverOIDCConfig, fetchDiscoveryDocument, needsRuntimeDiscovery, normalizeDiscoveryUrls, normalizeUrl, selectTokenEndpointAuthMethod, sso, validateDiscoveryDocument, validateDiscoveryUrl, validateSAMLTimestamp };
++export { DEFAULT_CLOCK_SKEW_MS, DEFAULT_MAX_SAML_METADATA_SIZE, DEFAULT_MAX_SAML_RESPONSE_SIZE, DataEncryptionAlgorithm, DigestAlgorithm, DiscoveryError, KeyEncryptionAlgorithm, REQUIRED_DISCOVERY_FIELDS, SignatureAlgorithm, computeDiscoveryUrl, deriveSAMLIdentityProviderEntityID, deriveSAMLServiceProviderPolicy, discoverOIDCConfig, fetchDiscoveryDocument, needsRuntimeDiscovery, normalizeDiscoveryUrls, normalizeUrl, selectTokenEndpointAuthMethod, createEnterpriseSessionIssuer, sso, validateDiscoveryDocument, validateDiscoveryUrl, validateSAMLTimestamp };

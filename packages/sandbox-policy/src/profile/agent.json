@@ -1,0 +1,249 @@
+{
+  "$schema": "https://headways.ai/schemas/sandbox-profile.json",
+  "name": "agent",
+  "version": 1,
+  "description": "Hardened Linux profile for Claude Agent SDK subprocesses. Default-deny on FS + syscalls + network + caps. Allowlists scoped to the minimum surface a Node.js+Claude SDK agent needs to operate. Network egress is denied at the kernel; outbound HTTP must go through the in-pod egress gateway sidecar via UDS or a fixed gateway IP that the NetworkPolicy permits. NOTE: RLIMIT_AS/RLIMIT_DATA (virtual-memory caps) are intentionally omitted — V8 reserves tens of GiB of VIRTUAL address space regardless of physical use, so any practical cap aborts Node with std::bad_alloc; physical RAM is bounded by the container cgroup memory limit instead.",
+  "landlock": {
+    "abi": 4,
+    "best_effort": true,
+    "rules": [
+      {
+        "path": "/sandbox/blob-cache",
+        "access": ["read_file", "read_dir"]
+      },
+      {
+        "path": "/sandbox/skills",
+        "access": ["read_file", "read_dir"]
+      },
+      {
+        "path": "/sandbox/tmp",
+        "access": ["read_file", "write_file", "read_dir", "remove_file", "remove_dir", "make_reg", "make_dir", "truncate"]
+      },
+      {
+        "path": "/usr",
+        "access": ["read_file", "read_dir", "execute"]
+      },
+      {
+        "path": "/app",
+        "access": ["read_file", "read_dir", "execute"]
+      },
+      {
+        "path": "/lib",
+        "access": ["read_file", "read_dir", "execute"]
+      },
+      {
+        "path": "/lib64",
+        "access": ["read_file", "read_dir", "execute"]
+      },
+      {
+        "path": "/bin",
+        "access": ["read_file", "read_dir", "execute"]
+      },
+      {
+        "path": "/etc/ssl/certs",
+        "access": ["read_file", "read_dir"]
+      },
+      {
+        "path": "/etc/resolv.conf",
+        "access": ["read_file"]
+      },
+      {
+        "path": "/etc/nsswitch.conf",
+        "access": ["read_file"]
+      },
+      {
+        "path": "/etc/hosts",
+        "access": ["read_file"]
+      },
+      {
+        "path": "/proc/self",
+        "access": ["read_file", "read_dir"]
+      },
+      {
+        "path": "/dev/null",
+        "access": ["read_file", "write_file"]
+      },
+      {
+        "path": "/dev/urandom",
+        "access": ["read_file"]
+      },
+      {
+        "path": "/dev/random",
+        "access": ["read_file"]
+      },
+      {
+        "path": "/sandbox/runtime/node",
+        "access": ["read_file", "read_dir", "execute"]
+      }
+    ]
+  },
+  "seccomp": {
+    "default_action": "SCMP_ACT_ERRNO(EPERM)",
+    "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_AARCH64"],
+    "syscalls": [
+      {
+        "names": [
+          "read", "pread64", "readv", "preadv", "preadv2",
+          "write", "pwrite64", "writev", "pwritev", "pwritev2",
+          "open", "openat", "openat2", "close", "close_range",
+          "stat", "fstat", "lstat", "newfstatat", "statx",
+          "lseek", "fsync", "fdatasync", "sync_file_range",
+          "fadvise64", "readahead",
+          "access", "faccessat", "faccessat2",
+          "getdents", "getdents64",
+          "mkdir", "mkdirat", "rmdir", "unlink", "unlinkat",
+          "rename", "renameat", "renameat2",
+          "link", "linkat", "symlink", "symlinkat", "readlink", "readlinkat",
+          "chdir", "fchdir", "getcwd",
+          "truncate", "ftruncate",
+          "chmod", "fchmod", "fchmodat",
+          "chown", "fchown", "lchown", "fchownat",
+          "umask",
+          "utime", "utimes", "utimensat", "futimesat",
+          "dup", "dup2", "dup3",
+          "pipe", "pipe2",
+          "fcntl", "ioctl",
+          "select", "pselect6", "poll", "ppoll",
+          "epoll_create", "epoll_create1", "epoll_ctl", "epoll_wait", "epoll_pwait", "epoll_pwait2",
+          "eventfd", "eventfd2",
+          "timerfd_create", "timerfd_settime", "timerfd_gettime",
+          "signalfd", "signalfd4",
+          "inotify_init", "inotify_init1", "inotify_add_watch", "inotify_rm_watch",
+          "mmap", "mmap2", "munmap", "mremap", "mprotect", "madvise", "mlock", "mlock2", "munlock",
+          "brk",
+          "rt_sigaction", "rt_sigprocmask", "rt_sigreturn", "rt_sigsuspend", "rt_sigtimedwait", "rt_sigpending", "rt_sigqueueinfo",
+          "sigaltstack",
+          "kill", "tkill", "tgkill",
+          "exit", "exit_group",
+          "wait4", "waitid",
+          "clone", "clone3", "fork", "vfork",
+          "execve", "execveat",
+          "set_robust_list", "get_robust_list",
+          "set_tid_address",
+          "getpid", "gettid", "getppid", "getpgid", "getpgrp", "getsid", "setsid",
+          "getuid", "geteuid", "getgid", "getegid", "getresuid", "getresgid", "getgroups",
+          "setuid", "setgid",
+          "arch_prctl", "prctl",
+          "futex", "futex_waitv", "futex_wake", "futex_wait", "futex_requeue", "get_mempolicy",
+          "sched_getaffinity", "sched_setaffinity", "sched_yield", "sched_getparam", "sched_getscheduler", "sched_get_priority_max", "sched_get_priority_min",
+          "nanosleep", "clock_nanosleep", "clock_gettime", "clock_getres", "gettimeofday",
+          "getrandom",
+          "getrlimit", "prlimit64",
+          "getrusage", "times",
+          "uname", "sysinfo",
+          "membarrier",
+          "rseq",
+          "io_uring_setup", "io_uring_enter", "io_uring_register",
+          "memfd_create",
+          "shmget", "shmat", "shmdt", "shmctl",
+          "statfs", "fstatfs"
+        ],
+        "action": "SCMP_ACT_ALLOW"
+      },
+      {
+        "names": ["socket"],
+        "action": "SCMP_ACT_ALLOW",
+        "args": [
+          { "index": 0, "op": "SCMP_CMP_EQ", "value": 1, "comment": "AF_UNIX only by default — headways-sandbox-helper emits a domain==AF_UNIX check for socket() (T326). NOTE: when HEADWAYS_SANDBOX_ALLOW_INET=1 (the current NetworkPolicy-bounded scope, set by the agent-runner) the helper BARE-allows socket(), so AF_INET is permitted and egress is bounded by the k8s NetworkPolicy, not seccomp — until the in-pod UDS model-egress proxy lands (T345)." }
+        ]
+      },
+      {
+        "names": ["connect", "sendto", "sendmsg", "recvfrom", "recvmsg", "bind", "listen", "accept", "accept4", "getsockname", "getpeername", "socketpair", "shutdown", "setsockopt", "getsockopt"],
+        "action": "SCMP_ACT_ALLOW",
+        "comment": "Allowed at syscall layer; AF_INET egress is killed by netns + NetworkPolicy. AF_UNIX to /sandbox/run/egress.sock is the only effective network path."
+      }
+    ],
+    "denied_syscalls_explicit": [
+      "ptrace", "process_vm_readv", "process_vm_writev",
+      "mount", "umount", "umount2", "pivot_root", "chroot", "swapon", "swapoff",
+      "bpf", "perf_event_open", "kexec_load", "kexec_file_load",
+      "init_module", "finit_module", "delete_module",
+      "create_module", "query_module",
+      "keyctl", "add_key", "request_key",
+      "setns", "unshare",
+      "userfaultfd",
+      "iopl", "ioperm",
+      "modify_ldt",
+      "reboot",
+      "settimeofday", "clock_settime", "clock_adjtime", "adjtimex",
+      "acct",
+      "quotactl",
+      "name_to_handle_at", "open_by_handle_at",
+      "fanotify_init", "fanotify_mark",
+      "lookup_dcookie",
+      "pidfd_open", "pidfd_send_signal", "pidfd_getfd",
+      "syslog",
+      "vhangup",
+      "personality"
+    ]
+  },
+  "namespaces": {
+    "inherit_from_pod": ["net", "pid", "uts", "ipc", "user", "mount"],
+    "reassert_net": false,
+    "comment": "Pod runs in a dedicated netns scoped by NetworkPolicy. reassert_net is off: nsenter --net needs CAP_SYS_ADMIN, which the non-root drop-ALL container does not have; the pod netns is already the only one reachable, and NetworkPolicy is the egress boundary."
+  },
+  "capabilities": {
+    "keep": [],
+    "drop": ["all"],
+    "ambient_clear": true,
+    "bounding_clear": true,
+    "no_new_privs": true,
+    "container_dropped": true,
+    "comment": "The container already runs non-root with drop:[ALL], so the per-process launcher only re-asserts no_new_privs + ambient clear (both cap-free). It does NOT run setpriv --bounding-set (PR_CAPBSET_DROP needs CAP_SETPCAP, absent here). NoNewPrivs prevents setuid-bin escalation."
+  },
+  "rlimits": {
+    "RLIMIT_NPROC":   { "soft": 256,         "hard": 256 },
+    "RLIMIT_NOFILE":  { "soft": 4096,        "hard": 4096 },
+    "RLIMIT_STACK":   { "soft": 8388608,     "hard": 16777216 },
+    "RLIMIT_CORE":    { "soft": 0,           "hard": 0 },
+    "RLIMIT_FSIZE":   { "soft": 1073741824,  "hard": 1073741824, "comment": "1 GiB single-file write cap" },
+    "RLIMIT_CPU":     { "soft": 1800,        "hard": 1800,       "comment": "30 CPU-minutes per agent process — hard kill" },
+    "RLIMIT_MEMLOCK": { "soft": 0,           "hard": 0 },
+    "RLIMIT_MSGQUEUE":{ "soft": 0,           "hard": 0 },
+    "RLIMIT_LOCKS":   { "soft": 256,         "hard": 256 },
+    "RLIMIT_SIGPENDING": { "soft": 1024,     "hard": 1024 }
+  },
+  "env_allowlist": [
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    "TMPDIR",
+    "NODE_ENV",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+    "DISABLE_AUTOUPDATER",
+    "DISABLE_TELEMETRY",
+    "DISABLE_ERROR_REPORTING",
+    "CLAUDE_SDK_SESSIONS_DIR",
+    "CLAUDE_CONFIG_DIR",
+    "HEADWAYS_RUN_ID",
+    "HEADWAYS_TASK_ID",
+    "HEADWAYS_THREAD_ID",
+    "HEADWAYS_API_URL",
+    "HEADWAYS_EGRESS_SOCKET",
+    "HEADWAYS_SANDBOX_ALLOW_INET",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "VIRTUAL_ENV",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONNOUSERSITE",
+    "MPLBACKEND",
+    "MPLCONFIGDIR",
+    "XDG_CACHE_HOME",
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "HEADWAYS_PYTHON_RUNTIME_MANIFEST"
+  ]
+}

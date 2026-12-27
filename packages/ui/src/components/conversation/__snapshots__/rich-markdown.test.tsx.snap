@@ -1,0 +1,77 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`RichMarkdown streaming render > renders a half-written table as a table, not raw pipes 1`] = `
+<div>
+  <div
+    class="rich-markdown"
+    data-streaming=""
+  >
+    <div
+      class="not-prose group relative my-3"
+    >
+      <button
+        class="border-default bg-surface-100 text-foreground-lighter hover:text-foreground-default text-2xs absolute top-1.5 right-1.5 z-10 rounded border px-1.5 py-0.5 font-medium tracking-wide uppercase opacity-0 transition-opacity group-hover:opacity-100"
+        type="button"
+      >
+        Copy
+      </button>
+      <div
+        class="border-default overflow-x-auto rounded-(--radius-md) border"
+      >
+        <table
+          class="w-full border-collapse text-left text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-(--border-muted) [&_tbody_tr:nth-child(even)]:bg-(--background-surface-200) [&_td]:px-3 [&_td]:py-1.5 [&_th]:sticky [&_th]:top-0 [&_th]:bg-(--background-surface-300) [&_th]:px-3 [&_th]:py-2 [&_th]:font-semibold [&_th]:text-(--foreground-default)"
+        >
+          <thead>
+            <tr>
+              <th>
+                Name
+              </th>
+              <th>
+                Age
+              </th>
+            </tr>
+          </thead>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`RichMarkdown streaming render > renders a partial code fence as a code block, not raw backticks 1`] = `
+<div>
+  <div
+    class="rich-markdown"
+    data-streaming=""
+  >
+    <div
+      class="border-default bg-surface-100 not-prose my-3 overflow-hidden rounded-(--radius-md) border"
+    >
+      <div
+        class="border-muted bg-surface-200 text-foreground-lighter flex items-center justify-between border-b px-3 py-1.5"
+      >
+        <span
+          class="text-2xs font-mono tracking-wide lowercase"
+        >
+          ts
+        </span>
+        <button
+          class="text-foreground-lighter hover:text-foreground-default text-2xs rounded px-1.5 py-0.5 font-medium tracking-wide uppercase transition-colors"
+          type="button"
+        >
+          Copy
+        </button>
+      </div>
+      <div
+        class="overflow-x-auto [&_pre]:!m-0 [&_pre]:!bg-transparent [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-relaxed"
+      >
+        <pre>
+          <code>
+            const a = 1;
+          </code>
+        </pre>
+      </div>
+    </div>
+  </div>
+</div>
+`;

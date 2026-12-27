@@ -1,0 +1,576 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.headways.dev/extensions/v1/funding-adapter.v1.schema.json",
+  "title": "Headways Funding Adapter v1",
+  "description": "Versioned public message contract for the tenant-bound funding adapter. Production compositions and the disposable composition proof use these shapes. This schema does not implement an adapter or define a general plugin API. Adapter credentials, endpoint discovery, TLS, logging, and storage stay outside this payload.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/fundingAdmissionRequest"
+    },
+    {
+      "$ref": "#/$defs/fundingAdmissionAccepted"
+    },
+    {
+      "$ref": "#/$defs/fundingAdmissionDenied"
+    },
+    {
+      "$ref": "#/$defs/fundingSettlementRequest"
+    },
+    {
+      "$ref": "#/$defs/fundingSettlementAccepted"
+    },
+    {
+      "$ref": "#/$defs/fundingSettlementDenied"
+    },
+    {
+      "$ref": "#/$defs/fundingCancellationRequest"
+    },
+    {
+      "$ref": "#/$defs/fundingCancellationAccepted"
+    },
+    {
+      "$ref": "#/$defs/fundingCancellationDenied"
+    },
+    {
+      "$ref": "#/$defs/fundingReconciliationRequest"
+    },
+    {
+      "$ref": "#/$defs/fundingReconciliationAccepted"
+    },
+    {
+      "$ref": "#/$defs/fundingReconciliationDenied"
+    }
+  ],
+  "$defs": {
+    "apiVersion": {
+      "const": "extensions.headways.dev/v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "usd": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000000,
+      "multipleOf": 0.000001
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "startMethod": {
+      "enum": [
+        "manual",
+        "schedule",
+        "share_link",
+        "ad_hoc",
+        "source_change",
+        "messaging",
+        "conversation_message",
+        "retry"
+      ]
+    },
+    "credentialMode": {
+      "enum": ["headways", "personal", "byok", "payg"]
+    },
+    "errorCode": {
+      "enum": [
+        "funding.denied",
+        "funding.unavailable",
+        "funding.binding_mismatch",
+        "funding.ceiling_exceeded",
+        "funding.expired",
+        "funding.idempotency_conflict",
+        "funding.invalid_request"
+      ]
+    },
+    "fundingAdmissionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "requestId",
+        "organizationId",
+        "runId",
+        "actorUserId",
+        "agentUserId",
+        "startMethod",
+        "credentialMode",
+        "requestedCeilingUsd"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingAdmissionRequest"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "routineId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actorUserId": {
+          "$ref": "#/$defs/id"
+        },
+        "agentUserId": {
+          "$ref": "#/$defs/id"
+        },
+        "startMethod": {
+          "$ref": "#/$defs/startMethod"
+        },
+        "credentialMode": {
+          "$ref": "#/$defs/credentialMode"
+        },
+        "requestedCeilingUsd": {
+          "$ref": "#/$defs/usd"
+        }
+      },
+      "x-endpoint": "POST /v1/funding/admit"
+    },
+    "fundingAdmissionAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "ok",
+        "requestId",
+        "fundingRef",
+        "organizationId",
+        "runId",
+        "payerRef",
+        "ceilingUsd",
+        "expiresAt"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingAdmissionResult"
+        },
+        "ok": {
+          "const": true
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "payerRef": {
+          "$ref": "#/$defs/id"
+        },
+        "ceilingUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "fundingAdmissionDenied": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apiVersion", "kind", "ok", "requestId", "code", "retryable"],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingAdmissionResult"
+        },
+        "ok": {
+          "const": false
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "fundingSettlementRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "requestId",
+        "usageEventId",
+        "fundingRef",
+        "organizationId",
+        "runId",
+        "amountUsd",
+        "occurredAt"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingSettlementRequest"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "usageEventId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "amountUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "x-endpoint": "POST /v1/funding/settle"
+    },
+    "fundingSettlementAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "ok",
+        "requestId",
+        "usageEventId",
+        "fundingRef",
+        "receiptId",
+        "settledUsd",
+        "cumulativeSettledUsd",
+        "duplicate"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingSettlementResult"
+        },
+        "ok": {
+          "const": true
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "usageEventId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "receiptId": {
+          "$ref": "#/$defs/id"
+        },
+        "settledUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "cumulativeSettledUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "duplicate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "fundingSettlementDenied": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apiVersion", "kind", "ok", "requestId", "code", "retryable"],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingSettlementResult"
+        },
+        "ok": {
+          "const": false
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "fundingCancellationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "requestId",
+        "fundingRef",
+        "organizationId",
+        "runId",
+        "reason"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingCancellationRequest"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "enum": ["run.terminal", "run.failed", "proof.cleanup", "recovery", "expiry"]
+        }
+      },
+      "x-endpoint": "POST /v1/funding/cancel"
+    },
+    "fundingCancellationAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "ok",
+        "requestId",
+        "fundingRef",
+        "receiptId",
+        "releasedUsd",
+        "duplicate"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingCancellationResult"
+        },
+        "ok": {
+          "const": true
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "receiptId": {
+          "$ref": "#/$defs/id"
+        },
+        "releasedUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "duplicate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "fundingCancellationDenied": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apiVersion", "kind", "ok", "requestId", "code", "retryable"],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingCancellationResult"
+        },
+        "ok": {
+          "const": false
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "fundingReconciliationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apiVersion", "kind", "requestId", "fundingRef", "organizationId", "runId"],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingReconciliationRequest"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "x-endpoint": "POST /v1/funding/reconcile"
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usageEventId", "receiptId", "amountUsd"],
+      "properties": {
+        "usageEventId": {
+          "$ref": "#/$defs/id"
+        },
+        "receiptId": {
+          "$ref": "#/$defs/id"
+        },
+        "amountUsd": {
+          "$ref": "#/$defs/usd"
+        }
+      }
+    },
+    "fundingReconciliationAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion",
+        "kind",
+        "ok",
+        "requestId",
+        "fundingRef",
+        "organizationId",
+        "runId",
+        "state",
+        "ceilingUsd",
+        "settledUsd",
+        "expiresAt",
+        "receipts"
+      ],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingReconciliationResult"
+        },
+        "ok": {
+          "const": true
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "fundingRef": {
+          "$ref": "#/$defs/id"
+        },
+        "organizationId": {
+          "$ref": "#/$defs/id"
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "state": {
+          "enum": ["reserved", "partially_settled", "settled", "expired", "cancelled", "released"]
+        },
+        "ceilingUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "settledUsd": {
+          "$ref": "#/$defs/usd"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "receipts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/receipt"
+          }
+        }
+      }
+    },
+    "fundingReconciliationDenied": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apiVersion", "kind", "ok", "requestId", "code", "retryable"],
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/apiVersion"
+        },
+        "kind": {
+          "const": "FundingReconciliationResult"
+        },
+        "ok": {
+          "const": false
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@headways/workspace-types",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./source-transform": "./src/source-transform.ts",
+    "./extensions/v1": "./src/extensions/v1.ts",
+    "./configuration/core-feature-schemas": "./src/configuration/core-feature-schemas.ts",
+    "./events/feedback-submitted-v1": "./src/events/feedback-submitted-v1.ts",
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "echo 'noop: @headways/workspace-types is consumed from source'",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
+    "js-yaml": "^4.3.2",
+    "quickjs-emscripten-core": "^0.32.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@types/node": "^22.16.5",
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.1",
+    "@types/js-yaml": "^4.0.9"
+  }
+}

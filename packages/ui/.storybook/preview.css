@@ -1,0 +1,151 @@
+/* Storybook preview stylesheet.
+ *
+ * Tailwind v4 utility mappings for design-spec semantic tokens must match what
+ * apps/web ships, or @repo/ui components render unstyled in Storybook.
+ *
+ * Source of truth: apps/web/app/app.css (@theme inline block).
+ * If you change a mapping there, mirror it here.
+ *
+ * NOTE: this file deliberately avoids loading the Denim webfont (TRIAL
+ * license, fonts live in apps/web/public). Storybook falls through to the
+ * system stack via the font-family chain below.
+ */
+
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+@import '../src/theme.css';
+
+/* Mirror apps/web: dark: utilities keyed to the .dark class, not OS pref. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Scan @repo/ui components so Tailwind generates their utility classes. */
+@source '../src';
+/* The messaging stories live in the web app but use @repo/ui utilities; scan just
+   that component so the class list is real without sweeping in the whole app. */
+@source '../../../apps/web/app/components/MessagingOriginBanner.tsx';
+
+@theme inline {
+  --font-sans: 'Denim', 'General Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Denim', 'General Sans', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Mirror apps/web: micro type tier + chrome height. */
+  --text-2xs: 0.6875rem;
+  --spacing-topbar: 3.5rem;
+
+  /* Mirror apps/web: two-weight rule (Regular 400 / Strong 600). The
+     --font-weight-strong alias avoids a circular same-name :root emission. */
+  --font-weight-normal: var(--font-weight-regular);
+  --font-weight-semibold: var(--font-weight-strong);
+
+  /* Core shadcn-style aliases mapped to theme.css semantic tokens.
+     We point at the *aliased* tokens (--primary, --primary-foreground,
+     etc.) defined in theme.css's :root and .dark blocks, NOT directly at
+     the underlying brand/foreground scales, so dark-mode overrides cascade.
+     Mapping `--color-primary-foreground` directly at `--foreground-default`
+     was the cause of the Sprint 3 button/card dark-theme contrast failures
+     (white-on-lime, 1.17:1). */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  /* Design-system utility mappings. */
+  --color-surface-75: var(--background-surface-75);
+  --color-surface-100: var(--background-surface-100);
+  --color-surface-200: var(--background-surface-200);
+  --color-surface-300: var(--background-surface-300);
+  --color-surface-400: var(--background-surface-400);
+  --color-dash-sidebar: var(--background-dash-sidebar);
+  --color-dash-canvas: var(--background-dash-canvas);
+  --color-overlay: var(--background-overlay);
+  --color-scrim: var(--background-scrim);
+  --color-foreground-default: var(--foreground-default);
+  --color-foreground-light: var(--foreground-light);
+  --color-foreground-lighter: var(--foreground-lighter);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-contrast: var(--foreground-contrast);
+  --color-brand: var(--brand-default);
+  --color-brand-default: var(--brand-default);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-link: var(--brand-link);
+  --color-border-default: var(--border-default);
+  --color-border-strong: var(--border-strong);
+  --color-border-stronger: var(--border-stronger);
+  --color-border-control: var(--border-control);
+  --color-border-button: var(--border-button);
+
+  /* Status semantic tokens (mapped to underlying scales so dark/light cascade). */
+  --color-warning: var(--warning-default);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-200: var(--warning-200);
+  --color-warning-300: var(--warning-300);
+  --color-info: var(--info-default);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-200: var(--info-200);
+  --color-info-300: var(--info-300);
+  --color-destructive-200: var(--destructive-200);
+  --color-destructive-300: var(--destructive-300);
+
+  /* Overlay surfaces for floating UI + hover states. */
+  --color-overlay-hover: var(--background-overlay-hover);
+  --color-card-hover: var(--background-card-hover);
+  --color-selection: var(--background-selection);
+
+  /* Accordion grow/shrink, timed to the trigger chevron's 300ms rotation. */
+  --animate-accordion-down: accordion-down 300ms ease-in-out;
+  --animate-accordion-up: accordion-up 300ms ease-in-out;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+}
+
+/* Mirror apps/web base-layer border reset so Storybook renders separators
+   in the same color as the app. Tailwind v4 defaults bare `border` to
+   currentColor. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border-default);
+  }
+
+  /* Mirror apps/web: restore pointer cursor on enabled interactive controls
+     (Tailwind v4 preflight sets buttons to cursor: default). */
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='button']:not(:disabled),
+  input[type='reset']:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+html,
+body {
+  background: var(--background-default);
+  color: var(--foreground-default);
+  font-family: var(--font-sans);
+}

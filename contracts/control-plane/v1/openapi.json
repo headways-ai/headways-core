@@ -1,0 +1,573 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Headways Control-Plane / Data-Plane API",
+    "version": "1.0.0",
+    "description": "Versioned internal contract for the proprietary Headways Cloud control plane and the Apache-2.0 data plane. It carries organization metadata and provisioning state, not customer content. Shared provisioning endpoints exist only in managed_shared mode. Future operations are documented in future-operations.md and are reserved for later implementation."
+  },
+  "servers": [
+    {
+      "url": "/internal/control-plane/v1"
+    }
+  ],
+  "security": [
+    {
+      "workloadIdentity": []
+    },
+    {
+      "mtls": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "capabilities"
+    },
+    {
+      "name": "provisioning"
+    },
+    {
+      "name": "configuration"
+    },
+    {
+      "name": "future"
+    }
+  ],
+  "paths": {
+    "/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "tags": ["capabilities"],
+        "summary": "Register or observe this data plane",
+        "description": "Returns bounded installation and capacity metadata. The response contains no customer content, credential, user directory, or organization configuration.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data-plane capabilities",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CapabilitiesResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/organizations/{organizationId}": {
+      "put": {
+        "operationId": "provisionOrganization",
+        "tags": ["provisioning"],
+        "summary": "Provision one managed organization",
+        "description": "Shared provisioning exists only in managed_shared mode. The request digest is persisted before side effects; an identical replay returns the existing result and a conflicting digest returns 409 before mutation.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OrganizationId" },
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ProvisionOrganizationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New organization provisioning record",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProvisionOrganizationResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of the existing provisioning record",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProvisionOrganizationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeFailedProvisioning",
+        "tags": ["provisioning"],
+        "summary": "Remove a failed provisioning attempt",
+        "description": "V1 permits removal only when the bootstrap claim is unclaimed and the organization has no customer activity. General retirement and verified deletion are reserved future operations.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OrganizationId" },
+          { "$ref": "#/components/parameters/OperationIdQuery" },
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "204": {
+            "description": "Failed provisioning record and its residual customer-state-free objects were removed"
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/operations/{operationId}": {
+      "get": {
+        "operationId": "getProvisioningOperation",
+        "tags": ["provisioning"],
+        "summary": "Read a provisioning operation",
+        "description": "Returns status, organization ID, timestamps, stable error code, retryability, and non-secret residual resource identifiers. It never returns the bootstrap claim value.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OperationId" },
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provisioning operation status",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OperationStatus" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/operations/{operationId}/reconcile": {
+      "post": {
+        "operationId": "reconcileProvisioningOperation",
+        "tags": ["provisioning"],
+        "summary": "Reconcile a recoverable provisioning operation",
+        "description": "Allowed only from recoverable state. Reconciliation resumes or cleans up recorded stages and does not create a new organization.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OperationId" },
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReconcileOperationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reconciliation accepted for the recorded operation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OperationStatus" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/organizations/{organizationId}/configuration/{key}": {
+      "put": {
+        "operationId": "applyOrganizationConfiguration",
+        "tags": ["configuration"],
+        "summary": "Apply one organization configuration value",
+        "description": "The key and value validate against a core-owned public schema. The control plane supplies one explicit organization and audience digest per call; the endpoint cannot derive or broaden an audience.",
+        "parameters": [
+          { "$ref": "#/components/parameters/OrganizationId" },
+          { "$ref": "#/components/parameters/ConfigurationKey" },
+          { "$ref": "#/components/parameters/ContractVersion" },
+          { "$ref": "#/components/parameters/RequestId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OrganizationConfigurationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evaluated configuration outcome",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizationConfigurationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "workloadIdentity": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "A uniquely configured control-plane service workload identity. The role is control-plane-provisioner, not a user, session, API key, or OrgMember."
+      },
+      "mtls": {
+        "type": "mutualTLS",
+        "description": "Mutual TLS workload identity for the same control-plane-provisioner role."
+      }
+    },
+    "parameters": {
+      "ContractVersion": {
+        "name": "X-Headways-Contract-Version",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "description": "Contract version required by the caller. Unsupported major versions fail before any mutation."
+      },
+      "RequestId": {
+        "name": "X-Request-ID",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" },
+        "description": "Must equal the operationId in the request body or query."
+      },
+      "OrganizationId": {
+        "name": "organizationId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OperationId": {
+        "name": "operationId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OperationIdQuery": {
+        "name": "operationId",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "ConfigurationKey": {
+        "name": "key",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Typed control-plane error. It contains no secrets, customer content, SQL, or stack trace.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "InstallationMode": {
+        "enum": ["self_hosted", "managed_dedicated", "managed_shared"]
+      },
+      "ProvisioningStatus": {
+        "enum": [
+          "accepted",
+          "provisioning",
+          "ready",
+          "recoverable",
+          "removing",
+          "removed",
+          "failed"
+        ]
+      },
+      "BootstrapClaimStatus": {
+        "enum": ["pending", "claimed", "expired", "revoked"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message", "requestId", "retryable"],
+            "properties": {
+              "code": { "type": "string", "minLength": 1 },
+              "message": { "type": "string", "minLength": 1 },
+              "requestId": { "type": "string", "minLength": 1 },
+              "retryable": { "type": "boolean" },
+              "compatibleVersions": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "CapabilitiesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "installationId",
+          "mode",
+          "coreVersion",
+          "schemaVersion",
+          "contractVersions",
+          "archiveFormatVersions",
+          "capacity",
+          "health"
+        ],
+        "properties": {
+          "installationId": { "type": "string", "format": "uuid" },
+          "mode": { "$ref": "#/components/schemas/InstallationMode" },
+          "coreVersion": { "type": "string" },
+          "schemaVersion": { "type": "string" },
+          "contractVersions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string" }
+          },
+          "archiveFormatVersions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string" }
+          },
+          "capacity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["organizationLimit", "organizationCount", "acceptingPlacements"],
+            "properties": {
+              "organizationLimit": { "type": "integer", "minimum": 1 },
+              "organizationCount": { "type": "integer", "minimum": 0 },
+              "acceptingPlacements": { "type": "boolean" }
+            }
+          },
+          "health": { "enum": ["ready", "degraded", "unavailable"] }
+        }
+      },
+      "ProvisionOrganizationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "organizationId", "slug", "name", "bootstrap", "expected"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": { "type": "string", "minLength": 1 },
+          "bootstrap": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["claimExpiresAt", "authorizedOwnerEmail"],
+            "properties": {
+              "claimExpiresAt": { "type": "string", "format": "date-time" },
+              "authorizedOwnerEmail": { "type": "string", "format": "email" }
+            }
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["coreVersion", "schemaVersion"],
+            "properties": {
+              "coreVersion": { "type": "string" },
+              "schemaVersion": { "type": "string" }
+            }
+          }
+        }
+      },
+      "ProvisionOrganizationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "organizationId", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "status": { "$ref": "#/components/schemas/ProvisioningStatus" },
+          "bootstrapClaim": {
+            "type": "string",
+            "description": "Returned once on the creating response; later reads return status, not this value."
+          },
+          "bootstrapClaimStatus": { "$ref": "#/components/schemas/BootstrapClaimStatus" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ResidualResource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["resourceType", "resourceId"],
+        "properties": {
+          "resourceType": { "type": "string", "minLength": 1 },
+          "resourceId": { "type": "string", "minLength": 1 }
+        }
+      },
+      "OperationStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "organizationId", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "status": { "$ref": "#/components/schemas/ProvisioningStatus" },
+          "bootstrapClaimStatus": { "$ref": "#/components/schemas/BootstrapClaimStatus" },
+          "errorCode": { "type": ["string", "null"] },
+          "retryable": { "type": "boolean" },
+          "residualResources": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/components/schemas/ResidualResource" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ReconcileOperationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "desiredState"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "desiredState": { "const": "ready" }
+        }
+      },
+      "OrganizationConfigurationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "rolloutId", "audienceDigest", "value", "effectiveAt"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "rolloutId": { "type": "string", "format": "uuid" },
+          "audienceDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "value": {},
+          "effectiveAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "OrganizationConfigurationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "organizationId",
+          "key",
+          "rolloutId",
+          "audienceDigest",
+          "outcome",
+          "evaluatedAt"
+        ],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "key": { "type": "string", "minLength": 1 },
+          "rolloutId": { "type": "string", "format": "uuid" },
+          "audienceDigest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "outcome": { "enum": ["applied", "rejected", "scheduled"] },
+          "effectiveAt": { "type": ["string", "null"], "format": "date-time" },
+          "evaluatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "FutureOperationKind": {
+        "enum": [
+          "upgrade",
+          "lifecycle_suspension",
+          "recovery",
+          "retirement",
+          "retention",
+          "export_availability",
+          "support_access",
+          "verified_deletion"
+        ]
+      },
+      "FutureOperationState": {
+        "enum": [
+          "requested",
+          "preflight",
+          "awaiting_approval",
+          "executing",
+          "verifying",
+          "completed",
+          "rejected",
+          "recoverable",
+          "failed",
+          "cancelled",
+          "suspending",
+          "suspended",
+          "reinstating",
+          "active",
+          "recovering",
+          "recovered",
+          "retired",
+          "blocked",
+          "deleting",
+          "deleted"
+        ]
+      },
+      "FutureOperationRecord": {
+        "description": "Reserved future-operation state shape. Endpoints and lifecycle rules are normative in future-operations.md; these operations are not implemented in v1.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "kind", "state", "failSafeState", "requestedAt", "updatedAt"],
+        "properties": {
+          "operationId": { "type": "string", "format": "uuid" },
+          "kind": { "$ref": "#/components/schemas/FutureOperationKind" },
+          "state": { "$ref": "#/components/schemas/FutureOperationState" },
+          "failSafeState": { "type": "string", "minLength": 1 },
+          "targetOrganizationId": { "type": ["string", "null"], "format": "uuid" },
+          "targetPlacementId": { "type": ["string", "null"] },
+          "dataCategory": { "type": ["string", "null"] },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "auditRef": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.headways.dev/deployment/v1/installation.schema.json",
+  "title": "Headways Installation Manifest v1",
+  "description": "One operator-controlled installation configuration. Mode is immutable after bootstrap. Values are operator inputs; reusable artifacts must not supply Headways production defaults. Secret reference names are allowed but secret values are not.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "const": "deployment.headways.dev/v1"
+    },
+    "kind": {
+      "const": "HeadwaysInstallation"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/spec"
+    }
+  },
+  "$defs": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$",
+          "minLength": 1,
+          "maxLength": 63
+        }
+      }
+    },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "slug", "name"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["localAccounts"],
+      "properties": {
+        "localAccounts": {
+          "type": "boolean"
+        },
+        "oidc": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issuer", "clientIdSecretRef"],
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "format": "uri"
+            },
+            "clientIdSecretRef": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "domains": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "api"],
+      "properties": {
+        "app": {
+          "type": "string",
+          "format": "hostname",
+          "minLength": 1
+        },
+        "api": {
+          "type": "string",
+          "format": "hostname",
+          "minLength": 1
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["region", "postgresSecretRef", "objectBucket", "encryptionKeyRef"],
+      "properties": {
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "postgresSecretRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objectBucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encryptionKeyRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vpc", "outboundPolicy"],
+      "properties": {
+        "vpc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outboundPolicy": {
+          "const": "deny-by-default"
+        }
+      }
+    },
+    "providers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelCredentialSecretRefs", "connectorCredentialSecretRefs", "emailSecretRef"],
+      "properties": {
+        "modelCredentialSecretRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "connectorCredentialSecretRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "emailSecretRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["otlpEndpoint", "authSecretRef"],
+      "properties": {
+        "otlpEndpoint": {
+          "type": "string",
+          "format": "uri"
+        },
+        "authSecretRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bucket", "schedule"],
+      "properties": {
+        "bucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "controlPlane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "workloadIdentity", "managementAudience"],
+      "properties": {
+        "contractVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "workloadIdentity": {
+          "type": "string",
+          "pattern": "^principal://"
+        },
+        "managementAudience": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "release",
+        "identity",
+        "domains",
+        "storage",
+        "network",
+        "providers",
+        "observability",
+        "backup",
+        "controlPlane"
+      ],
+      "properties": {
+        "mode": {
+          "enum": ["self_hosted", "managed_dedicated", "managed_shared"]
+        },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "manifestDigest"],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+            },
+            "manifestDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          }
+        },
+        "organization": {
+          "$ref": "#/$defs/organization"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "domains": {
+          "$ref": "#/$defs/domains"
+        },
+        "storage": {
+          "$ref": "#/$defs/storage"
+        },
+        "network": {
+          "$ref": "#/$defs/network"
+        },
+        "providers": {
+          "$ref": "#/$defs/providers"
+        },
+        "observability": {
+          "$ref": "#/$defs/observability"
+        },
+        "backup": {
+          "$ref": "#/$defs/backup"
+        },
+        "controlPlane": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/controlPlane"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": ["self_hosted", "managed_dedicated"]
+              }
+            },
+            "required": ["mode"]
+          },
+          "then": {
+            "required": ["organization"],
+            "properties": {
+              "controlPlane": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": ["organization"]
+            },
+            "required": ["controlPlane"],
+            "properties": {
+              "controlPlane": {
+                "$ref": "#/$defs/controlPlane"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

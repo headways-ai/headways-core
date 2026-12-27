@@ -1,0 +1,9 @@
+.git/
+.terraform/
+*.secret.yaml
+secrets/
+.kube/
+kubeconfig*
+*.key
+*.crt
+*.log

@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.headways.dev/extensions/v1/composition-proof.v1.schema.json",
+  "title": "Headways Composition Proof Fixture v1",
+  "description": "Minimal, proof-only declaration of the stock, adapter-only, and private-web composition shapes. It is not the production composition manifest. The stock and adapter-only shapes must preserve every core image digest; the private-web shape may differ only in its separately built web image.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "proofOnly", "proofId", "core", "reusedImages"],
+  "properties": {
+    "apiVersion": {
+      "const": "extensions.headways.dev/v1"
+    },
+    "kind": {
+      "const": "CompositionProofV1"
+    },
+    "proofOnly": {
+      "const": true
+    },
+    "proofId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "core": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "releaseTag",
+        "sourceCommit",
+        "releaseManifestDigest",
+        "coreWebBuildDigest",
+        "stockWebImageDigest"
+      ],
+      "properties": {
+        "releaseTag": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(?:-hotfix\\.[0-9]+)?$"
+        },
+        "sourceCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "releaseManifestDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "coreWebBuildDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "stockWebImageDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "reusedImages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "All core images other than the web image. Their digests must be identical in every proof variant.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "digest"],
+        "properties": {
+          "name": {
+            "enum": ["api", "worker", "agent-runner", "egress-gateway"]
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "externalAdapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "endpoint", "auth", "sourceDigest"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "Disposable HTTP is allowed only on loopback in the proof. Production adapters require authenticated TLS."
+        },
+        "auth": {
+          "const": "bearer"
+        },
+        "sourceDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "privateWeb": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["justification", "route", "extension", "build"],
+      "properties": {
+        "justification": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why an in-product SSR route or navigation entry requires a private web image rather than an external adapter."
+        },
+        "route": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "label", "compatibility"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/settings/extensions/[a-z0-9][a-z0-9-]*$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "compatibility": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "extension": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version", "sourceDigest", "manifestDigest"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "sourceDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "manifestDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base",
+            "baseDigest",
+            "extensionSourceDigest",
+            "outputImageDigest",
+            "dependencyOverrides",
+            "patchedCoreFiles"
+          ],
+          "properties": {
+            "base": {
+              "const": "core-web-build"
+            },
+            "baseDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Must equal core.coreWebBuildDigest; the public bundle is consumed unmodified."
+            },
+            "extensionSourceDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Must equal privateWeb.extension.sourceDigest."
+            },
+            "outputImageDigest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "dependencyOverrides": {
+              "type": "array",
+              "maxItems": 0,
+              "description": "The proof may not override core dependency versions."
+            },
+            "patchedCoreFiles": {
+              "type": "array",
+              "maxItems": 0,
+              "description": "The proof may not patch core source or build inputs."
+            }
+          }
+        }
+      }
+    }
+  }
+}
