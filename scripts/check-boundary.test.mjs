@@ -1,0 +1,507 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import test, { after } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const scriptsDir = dirname(fileURLToPath(import.meta.url));
+const seedRoot = resolve(scriptsDir, '..');
+const boundaryScript = join(scriptsDir, 'check-boundary.mjs');
+const fixtureRoots = [];
+
+const PRIVATE_HOST = 'registry.private.invalid';
+const GIT_HOST = 'git.private.invalid';
+const PROXY_HOST = 'proxy.private.invalid';
+const SENTINEL = 'boundary-sentinel-token';
+const PRIVATE_SCOPE = ['@headways', 'enterprise'].join('-');
+const PRIVATE_SCOPE_PACKAGE = `${PRIVATE_SCOPE}/synthetic-private`;
+
+function runBoundary(args = [], options = {}) {
+  return spawnSync(process.execPath, [boundaryScript, ...args], {
+    cwd: options.cwd ?? seedRoot,
+    encoding: 'utf8',
+    env: process.env,
+    timeout: 30_000,
+  });
+}
+
+function writeFile(root, relativePath, content) {
+  const absolute = join(root, relativePath);
+  mkdirSync(dirname(absolute), { recursive: true });
+  writeFileSync(absolute, content, 'utf8');
+}
+
+function lockfileText() {
+  return [
+    "lockfileVersion: '9.0'",
+    'settings:',
+    '  autoInstallPeers: true',
+    '  excludeLinksFromLockfile: false',
+    'importers:',
+    '  .: {}',
+    '  packages/example:',
+    '    dependencies:',
+    "      '@fixture/public-dep':",
+    '        specifier: ^1.0.0',
+    '        version: 1.0.0',
+    'packages:',
+    "  '@fixture/public-dep@1.0.0':",
+    '    resolution: {integrity: sha512-fixture}',
+    '',
+  ].join('\n');
+}
+
+function createFixture() {
+  const root = mkdtempSync(join(tmpdir(), 'm24-core-boundary-'));
+  fixtureRoots.push(root);
+  writeFile(
+    root,
+    'package.json',
+    `${JSON.stringify({ name: 'fixture-root', private: true }, null, 2)}\n`,
+  );
+  writeFile(root, 'pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n");
+  writeFile(root, 'pnpm-lock.yaml', lockfileText());
+  writeFile(
+    root,
+    'packages/example/package.json',
+    `${JSON.stringify(
+      {
+        name: '@fixture/example',
+        private: true,
+        dependencies: { '@fixture/public-dep': '^1.0.0' },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  writeFile(
+    root,
+    '.vscode/settings.json',
+    `${JSON.stringify({ 'typescript.tsdk': 'node_modules/typescript/lib' }, null, 2)}\n`,
+  );
+  return root;
+}
+
+function assertRejected(root, expectedCodes, forbiddenValues = []) {
+  const text = runBoundary([root]);
+  assert.equal(
+    text.status,
+    1,
+    `expected exit 1, got ${text.status}\nstdout:\n${text.stdout}\nstderr:\n${text.stderr}`,
+  );
+  const lines = text.stdout.trim().split('\n');
+  assert.match(
+    lines[0] ?? '',
+    /^boundary: FAIL findings=\d+ files=\d+ packages=\d+ importers=\d+$/,
+  );
+  for (const line of lines.slice(1)) {
+    assert.match(
+      line,
+      /^FAIL [A-Z0-9_]+ \S+$/,
+      `diagnostic must contain only a code and a relative path: ${line}`,
+    );
+  }
+  for (const code of expectedCodes) {
+    assert.match(text.stdout, new RegExp(`^FAIL ${code} `, 'm'), `missing ${code}\n${text.stdout}`);
+  }
+
+  const json = runBoundary(['--json', root]);
+  assert.equal(json.status, 1);
+  const report = JSON.parse(json.stdout);
+  assert.equal(report.ok, false);
+  assert.ok(Array.isArray(report.findings));
+  for (const finding of report.findings) {
+    assert.deepEqual(Object.keys(finding).sort(), ['code', 'path']);
+    assert.ok(!finding.path.startsWith('/'));
+  }
+  for (const value of forbiddenValues) {
+    assert.ok(!text.stdout.includes(value), `text stdout echoed a sensitive value: ${value}`);
+    assert.ok(!text.stderr.includes(value), `stderr echoed a sensitive value: ${value}`);
+    assert.ok(!json.stdout.includes(value), `json echoed a sensitive value: ${value}`);
+  }
+  return report;
+}
+
+function pathsFor(report, code) {
+  return report.findings
+    .filter((finding) => finding.code === code)
+    .map((finding) => finding.path)
+    .sort();
+}
+
+after(() => {
+  for (const root of fixtureRoots) rmSync(root, { recursive: true, force: true });
+});
+
+test('accepts a minimal public-safe checkout', () => {
+  const root = createFixture();
+  const json = runBoundary(['--json', root]);
+  assert.equal(json.status, 0, `${json.stdout}\n${json.stderr}`);
+  const report = JSON.parse(json.stdout);
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.findings, []);
+  assert.equal(report.scanned.files, 5);
+  assert.equal(report.scanned.workspacePackages, 1);
+  assert.equal(report.scanned.lockfileImporters, 2);
+
+  const text = runBoundary([root]);
+  assert.equal(text.status, 0, `${text.stdout}\n${text.stderr}`);
+  assert.equal(text.stdout.trim(), 'boundary: PASS files=5 packages=1 importers=2');
+
+  const viaRootFlag = runBoundary(['--root', root]);
+  assert.equal(viaRootFlag.status, 0, `${viaRootFlag.stdout}\n${viaRootFlag.stderr}`);
+  assert.equal(viaRootFlag.stdout.trim(), 'boundary: PASS files=5 packages=1 importers=2');
+});
+
+test('defaults the seed root to the current working directory', () => {
+  const root = createFixture();
+  const result = runBoundary([], { cwd: root });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /^boundary: PASS /m);
+});
+
+test('accepts the reviewed headways-core seed checkout', () => {
+  const result = runBoundary([seedRoot]);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /^boundary: PASS /m);
+});
+
+test('rejects private registry references and unreviewed dependency sources without echoing values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'packages/example/package.json',
+    `${JSON.stringify(
+      {
+        name: '@fixture/example',
+        private: true,
+        dependencies: {
+          '@fixture/from-private-registry': `https://${PRIVATE_HOST}/private-package/-/private-package-1.0.0.tgz?token=${SENTINEL}`,
+          '@fixture/git-source': `git+https://${GIT_HOST}/team/repo.git#${SENTINEL}`,
+        },
+        publishConfig: { registry: `https://${PRIVATE_HOST}/` },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const report = assertRejected(
+    root,
+    ['PRIVATE_REGISTRY_REFERENCE', 'UNREVIEWED_DEPENDENCY_SOURCE'],
+    [PRIVATE_HOST, GIT_HOST, SENTINEL, '@fixture/from-private-registry', '@fixture/git-source'],
+  );
+  assert.deepEqual(pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE'), [
+    'packages/example/package.json',
+  ]);
+  assert.deepEqual(pathsFor(report, 'UNREVIEWED_DEPENDENCY_SOURCE'), [
+    'packages/example/package.json',
+  ]);
+});
+
+test('rejects private registry references in the lockfile without echoing values', () => {
+  const root = createFixture();
+  const lockfile = [
+    "lockfileVersion: '9.0'",
+    'settings:',
+    '  autoInstallPeers: true',
+    '  excludeLinksFromLockfile: false',
+    'importers:',
+    '  .: {}',
+    '  packages/example:',
+    '    dependencies:',
+    "      '@fixture/public-dep':",
+    `        specifier: https://${PRIVATE_HOST}/private-package.tgz?token=${SENTINEL}`,
+    `        version: https://${PRIVATE_HOST}/private-package.tgz?token=${SENTINEL}`,
+    'packages:',
+    `  '@fixture/public-dep@https://${PRIVATE_HOST}/private-package.tgz?token=${SENTINEL}':`,
+    `    resolution: {tarball: https://${PRIVATE_HOST}/private-package.tgz?token=${SENTINEL}}`,
+    '',
+  ].join('\n');
+  writeFile(root, 'pnpm-lock.yaml', lockfile);
+
+  const report = assertRejected(root, ['PRIVATE_REGISTRY_REFERENCE'], [PRIVATE_HOST, SENTINEL]);
+  assert.deepEqual(pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE'), ['pnpm-lock.yaml']);
+});
+
+test('rejects private dependency scopes and unresolved workspace references without echoing names', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'packages/example/package.json',
+    `${JSON.stringify(
+      {
+        name: '@fixture/example',
+        private: true,
+        dependencies: {
+          [PRIVATE_SCOPE_PACKAGE]: 'workspace:*',
+          '@headways/omitted-package': 'workspace:*',
+          '@headways/unresolved-package': '^1.0.0',
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const report = assertRejected(
+    root,
+    ['PRIVATE_DEPENDENCY_SCOPE', 'WORKSPACE_REFERENCE_UNRESOLVED'],
+    [PRIVATE_SCOPE, '@headways/omitted-package', '@headways/unresolved-package'],
+  );
+  assert.deepEqual(pathsFor(report, 'PRIVATE_DEPENDENCY_SCOPE'), ['packages/example/package.json']);
+  assert.deepEqual(pathsFor(report, 'WORKSPACE_REFERENCE_UNRESOLVED'), [
+    'packages/example/package.json',
+  ]);
+});
+
+test('rejects workspace patterns and package manifests outside the seed scope', () => {
+  const root = createFixture();
+  writeFile(root, 'pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n  - 'apps/*'\n");
+  writeFile(
+    root,
+    'apps/private-app/package.json',
+    `${JSON.stringify({ name: '@fixture/private-app', private: true }, null, 2)}\n`,
+  );
+
+  const report = assertRejected(
+    root,
+    ['WORKSPACE_PATTERN_OUT_OF_SCOPE', 'PATH_OUT_OF_SEED_SCOPE', 'WORKSPACE_MANIFEST_OUT_OF_SCOPE'],
+    ['@fixture/private-app'],
+  );
+  assert.deepEqual(pathsFor(report, 'WORKSPACE_PATTERN_OUT_OF_SCOPE'), ['pnpm-workspace.yaml']);
+  assert.deepEqual(pathsFor(report, 'PATH_OUT_OF_SEED_SCOPE'), ['apps/private-app/package.json']);
+  assert.deepEqual(pathsFor(report, 'WORKSPACE_MANIFEST_OUT_OF_SCOPE'), [
+    'apps/private-app/package.json',
+  ]);
+});
+
+test('rejects stale lockfile importers and links outside staged workspaces without echoing names', () => {
+  const root = createFixture();
+  const lockfile = lockfileText().replace(
+    "  packages/example:\n    dependencies:\n      '@fixture/public-dep':\n        specifier: ^1.0.0\n        version: 1.0.0\n",
+    "  apps/private-app: {}\n  packages/example:\n    dependencies:\n      '@fixture/linked-dep':\n        specifier: workspace:*\n        version: link:../../apps/private-app\n",
+  );
+  assert.notEqual(lockfile, lockfileText());
+  writeFile(root, 'pnpm-lock.yaml', lockfile);
+
+  const report = assertRejected(
+    root,
+    ['LOCKFILE_IMPORTER_OUT_OF_SCOPE', 'LOCKFILE_LINK_OUT_OF_SCOPE'],
+    ['apps/private-app', '@fixture/linked-dep'],
+  );
+  assert.deepEqual(pathsFor(report, 'LOCKFILE_IMPORTER_OUT_OF_SCOPE'), ['pnpm-lock.yaml']);
+  assert.deepEqual(pathsFor(report, 'LOCKFILE_LINK_OUT_OF_SCOPE'), ['pnpm-lock.yaml']);
+});
+
+test('rejects a lockfile that omits a staged workspace importer', () => {
+  const root = createFixture();
+  const lockfile = lockfileText().replace(
+    "  packages/example:\n    dependencies:\n      '@fixture/public-dep':\n        specifier: ^1.0.0\n        version: 1.0.0\n",
+    '',
+  );
+  assert.notEqual(lockfile, lockfileText());
+  writeFile(root, 'pnpm-lock.yaml', lockfile);
+
+  const report = assertRejected(root, ['LOCKFILE_IMPORTER_MISSING']);
+  assert.deepEqual(pathsFor(report, 'LOCKFILE_IMPORTER_MISSING'), ['pnpm-lock.yaml']);
+});
+
+test('rejects restricted paths without echoing contents', () => {
+  const root = createFixture();
+  writeFile(root, '.env', `SERVICE_TOKEN=${SENTINEL}-env\n`);
+  writeFile(
+    root,
+    '.npmrc',
+    `@fixture:registry=https://${PRIVATE_HOST}/\n//${PRIVATE_HOST}/:_authToken=${SENTINEL}-npm\n`,
+  );
+  writeFile(root, 'packages/example/fixture.pem', `${SENTINEL}-pem\n`);
+  writeFile(root, 'deploy/terraform/gcp/reference/terraform.tfstate', `${SENTINEL}-state\n`);
+  writeFile(root, 'deploy/helm/headways/values-prod.yaml', 'deploymentMode: self_hosted\n');
+  writeFile(root, '.vscode/launch.json', '{"configurations":[]}\n');
+
+  const report = assertRejected(
+    root,
+    ['RESTRICTED_PATH'],
+    [
+      `${SENTINEL}-env`,
+      `${SENTINEL}-npm`,
+      `${SENTINEL}-pem`,
+      `${SENTINEL}-state`,
+      SENTINEL,
+      PRIVATE_HOST,
+    ],
+  );
+  assert.deepEqual(pathsFor(report, 'RESTRICTED_PATH'), [
+    '.env',
+    '.npmrc',
+    '.vscode/launch.json',
+    'deploy/helm/headways/values-prod.yaml',
+    'deploy/terraform/gcp/reference/terraform.tfstate',
+    'packages/example/fixture.pem',
+  ]);
+});
+
+test('rejects restricted settings without echoing values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    '.vscode/settings.json',
+    `${JSON.stringify(
+      {
+        'typescript.tsdk': 'node_modules/typescript/lib',
+        'terminal.integrated.env.osx': { NPM_TOKEN: `${SENTINEL}-vscode` },
+        'http.proxy': `https://${PROXY_HOST}`,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    `deploymentMode: self_hosted\nimageRegistry: https://${PRIVATE_HOST}/headways\n`,
+  );
+  writeFile(
+    root,
+    'pnpm-workspace.yaml',
+    `packages:\n  - 'packages/*'\nnpmRegistryServer: https://${PRIVATE_HOST}/\n`,
+  );
+  writeFile(
+    root,
+    'packages/example/package.json',
+    `${JSON.stringify(
+      {
+        name: '@fixture/example',
+        private: true,
+        publishConfig: { registry: `https://${PRIVATE_HOST}/` },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const report = assertRejected(
+    root,
+    ['RESTRICTED_SETTING', 'PRIVATE_REGISTRY_REFERENCE'],
+    [
+      `${SENTINEL}-vscode`,
+      PROXY_HOST,
+      PRIVATE_HOST,
+      'terminal.integrated.env.osx',
+      'imageRegistry',
+      'npmRegistryServer',
+    ],
+  );
+  assert.ok(pathsFor(report, 'RESTRICTED_SETTING').includes('.vscode/settings.json'));
+  assert.ok(pathsFor(report, 'RESTRICTED_SETTING').includes('deploy/helm/headways/values.yaml'));
+  assert.ok(pathsFor(report, 'RESTRICTED_SETTING').includes('pnpm-workspace.yaml'));
+  assert.ok(
+    pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE').includes('deploy/helm/headways/values.yaml'),
+  );
+  assert.ok(pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE').includes('pnpm-workspace.yaml'));
+  assert.ok(
+    pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE').includes('packages/example/package.json'),
+  );
+});
+
+test('reports a stable error code and exits 2 for an invalid seed root or usage', () => {
+  const missing = join(tmpdir(), 'm24-core-boundary-missing-root');
+  const missingResult = runBoundary([missing]);
+  assert.equal(missingResult.status, 2);
+  assert.match(missingResult.stderr, /^boundary: error ROOT_NOT_DIRECTORY$/m);
+  assert.ok(!missingResult.stderr.includes(missing));
+  assert.equal(missingResult.stdout, '');
+
+  const usageResult = runBoundary(['--unsupported-option']);
+  assert.equal(usageResult.status, 2);
+  assert.match(usageResult.stderr, /^boundary: error USAGE$/m);
+  assert.ok(!usageResult.stderr.includes('--unsupported-option'));
+});
+
+test('rejects authenticated or insecure public-registry URLs in dependency and registry settings', () => {
+  const root = createFixture();
+  for (const source of [
+    `https://fixture:${SENTINEL}@registry.npmjs.org/example.tgz`,
+    `https://registry.npmjs.org/example.tgz?token=${SENTINEL}`,
+    'http://registry.npmjs.org/example.tgz',
+    'https://registry.npmjs.org:8443/example.tgz',
+    'https://registry.npmjs.org/example.tgz#fragment',
+  ]) {
+    writeFile(root, 'package.json', JSON.stringify({ dependencies: { fixture: source } }));
+    assertRejected(root, ['PRIVATE_REGISTRY_REFERENCE'], [SENTINEL]);
+    writeFile(root, 'package.json', JSON.stringify({ publishConfig: { registry: source } }));
+    assertRejected(root, ['PRIVATE_REGISTRY_REFERENCE'], [SENTINEL]);
+  }
+});
+
+test('rejects npm aliases to private packages and git shorthand', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'package.json',
+    JSON.stringify({
+      dependencies: {
+        fixture: `npm:${PRIVATE_SCOPE_PACKAGE}@1.0.0`,
+        repo: 'fixture-team/fixture-repo',
+      },
+    }),
+  );
+  assertRejected(
+    root,
+    ['PRIVATE_DEPENDENCY_SCOPE', 'UNREVIEWED_DEPENDENCY_SOURCE'],
+    [PRIVATE_SCOPE_PACKAGE],
+  );
+});
+
+test('rejects Terraform working directories and tracked dangling symlinks', () => {
+  const terraformRoot = createFixture();
+  mkdirSync(join(terraformRoot, 'deploy/.terraform'), { recursive: true });
+  assertRejected(terraformRoot, ['RESTRICTED_PATH']);
+  const root = createFixture();
+  symlinkSync('missing-fixture', join(root, 'packages/example/link'));
+  for (const args of [
+    ['init', '--quiet'],
+    ['add', '.'],
+  ]) {
+    assert.equal(spawnSync('git', args, { cwd: root }).status, 0);
+  }
+  assertRejected(root, ['SYMLINK_NOT_ALLOWED']);
+});
+
+test('accepts a valid workspace link with a trailing slash', () => {
+  const root = createFixture();
+  writeFile(root, 'packages/linked/package.json', JSON.stringify({ name: '@fixture/linked' }));
+  writeFile(
+    root,
+    'pnpm-lock.yaml',
+    lockfileText()
+      .replace('  .: {}\n', '  .: {}\n  packages/linked: {}\n')
+      .replace(
+        "      '@fixture/public-dep':",
+        "      '@fixture/linked':\n        specifier: workspace:*\n        version: link:../linked/\n      '@fixture/public-dep':",
+      ),
+  );
+  assert.equal(runBoundary([root]).status, 0);
+});
+
+test('rejects private nested deployment registry settings and malformed deployment config', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    `deploymentMode:\n  imageRegistry: https://${PRIVATE_HOST}/\n`,
+  );
+  writeFile(root, 'deploy/examples/broken.yaml', 'options: [unterminated');
+  const report = assertRejected(
+    root,
+    ['PRIVATE_REGISTRY_REFERENCE', 'INVALID_CONFIG'],
+    [PRIVATE_HOST],
+  );
+  assert.deepEqual(pathsFor(report, 'PRIVATE_REGISTRY_REFERENCE'), [
+    'deploy/helm/headways/values.yaml',
+  ]);
+  assert.deepEqual(pathsFor(report, 'INVALID_CONFIG'), ['deploy/examples/broken.yaml']);
+});

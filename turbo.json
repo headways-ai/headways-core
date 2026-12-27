@@ -19,24 +19,12 @@
       "dependsOn": ["^type-check", "^build"]
     },
     "test": {
-      "dependsOn": ["^db:generate"],
       "env": ["DATABASE_URL", "NODE_ENV"],
       "outputs": ["coverage/**"]
     },
     "test:unit": {
       "env": ["NODE_ENV"],
       "outputs": ["coverage/**"]
-    },
-    "db:generate": {
-      "cache": false,
-      "outputs": ["generated/**"]
-    },
-    "db:migrate:dev": {
-      "cache": false,
-      "persistent": false
-    },
-    "db:migrate:deploy": {
-      "cache": false
     }
   }
 }
