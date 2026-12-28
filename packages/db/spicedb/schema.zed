@@ -1,0 +1,151 @@
+definition user {}
+
+definition group {
+  relation member: user | group#member
+}
+
+// Org-member default access is composed app-level (Postgres org_members + the
+// KB's stored defaultOrgRole), not materialized as SpiceDB tuples. The
+// `organization#member` subject arms below are retained but inert — no tuples
+// reference them; folder/document access is explicit grants plus the app-level
+// default floor for org members.
+definition folder {
+  relation parent: folder
+  relation owner: user | group#member
+  relation viewer: user | group#member | organization#member
+  relation editor: user | group#member | organization#member
+  // `commenter` is the going-forward relation; `commentor` is the legacy name
+  // kept so existing tuples still satisfy `comment` until they age out. Both
+  // arms feed the permission — additive, no tuple migration.
+  relation commenter: user | group#member | organization#member
+  relation commentor: user | group#member | organization#member
+
+  // A commenter must be able to view what they comment on.
+  permission view = viewer + commenter + commentor + editor + owner + parent->view
+  permission edit = editor + owner + parent->edit
+  permission comment = commenter + commentor + editor + owner + parent->comment
+  permission manage = owner + parent->manage
+}
+
+definition document {
+  relation parent: folder
+  relation owner: user | group#member
+  relation viewer: user | group#member | organization#member
+  relation editor: user | group#member | organization#member
+  // `commenter` is the going-forward relation; `commentor` is the legacy name
+  // kept so existing tuples still satisfy `comment` until they age out.
+  relation commenter: user | group#member | organization#member
+  relation commentor: user | group#member | organization#member
+
+  // A commenter must be able to view what they comment on.
+  permission view = viewer + commenter + commentor + editor + owner + parent->view
+  permission edit = editor + owner + parent->edit
+  permission comment = commenter + commentor + editor + owner + parent->comment
+  permission manage = owner + parent->manage
+}
+
+// Connectors Foundation.
+//
+// `member` is retained but inert — org membership is not materialized into
+// SpiceDB (KB default access is composed app-level from Postgres org_members).
+// The KB-creation gate stays on Postgres `isOrgAdmin` (the SpiceDB
+// `create_knowledge_base` gate isn't provisioned). `connector_admin` stays —
+// `connection#manage` resolves it to authorize connector provisioning.
+definition organization {
+  relation member: user
+  // Current owners/admins. Synced from Postgres on every role change; see
+  // organization-workspace-graph.ts. This is the only admin fact the graph owns.
+  relation admin: user
+  relation connector_admin: user
+
+  permission administer_connectors = connector_admin
+}
+
+// The Organization workspace of one org (feature 025).
+//
+// Organization-scoped resources carry a `workspace` link; Personal ones do not.
+// Without that link the admin arm resolves to nothing, which is what keeps an
+// org admin from inheriting manage on somebody's Personal routine.
+definition workspace {
+  relation org: organization
+
+  permission administer = org->admin
+}
+
+// Org-level knowledge base: thin wrapper over the file plane. Authz for pages
+// lives on the folder/document definitions above (root folder carries the
+// KB-level grants + the org-member default-role tuple); this object only
+// models KB-level administer/archive authority.
+definition knowledge_base {
+  relation org: organization
+  relation admin: user
+  relation root: folder
+
+  permission administer = admin
+}
+
+definition connection {
+  relation org: organization
+  // The acting principal of a personal connection (null/empty for org).
+  relation owner: user
+  // The named human accountable for the connection.
+  relation accountable_owner: user
+  // Explicit per-user use grants. Org connections add their authorized principals
+  // here at provision time — least privilege, no blanket org grant.
+  relation user_grant: user
+
+  // Only the owner (personal) or explicitly granted users may exercise the
+  // credential. A connector_admin can `manage` (provision/revoke) but does NOT
+  // silently inherit use — for an org connection it must be added to user_grant.
+  permission use = owner + user_grant
+  permission manage = accountable_owner + org->connector_admin
+
+  // 017: which business operations this credential may serve. Ownership,
+  // external identity and authorized consumers are independent: enabling one
+  // use never grants `use`, scopes, pipelines or channel bindings.
+  relation allowed_consumer: connection_consumer
+  permission consume = allowed_consumer
+}
+
+// Typed marker for an authorized connection consumer. Objects are the fixed
+// IDs `data_sync`, `agent` and `messaging`; nothing else may be written.
+definition connection_consumer {}
+
+// Routine: flat collaborator model (no folder/page hierarchy). v1 keeps the
+// Postgres visibility=org check as the org-read path; SpiceDB handles
+// explicit-collaborator roles. The organization#member arm is intentionally
+// absent (matching KB's v1 deferral — org-wide default-role provisioning is v2).
+definition routine {
+  relation org: organization
+  // Set only for Organization routines (feature 025); absent for Personal.
+  relation workspace: workspace
+  relation owner: user
+  relation editor: user
+  relation commenter: user
+  relation viewer: user
+
+  permission view    = viewer + commenter + editor + owner + workspace->administer
+  permission comment = commenter + editor + owner + workspace->administer
+  permission edit    = editor + owner + workspace->administer
+  permission manage  = owner + workspace->administer
+}
+
+// Skill: flat collaborator model, identical shape to routine. v1 keeps the
+// Postgres visibility=org check as the org-read path; SpiceDB handles
+// explicit-collaborator roles. The organization#member arm is intentionally
+// absent (same v2 deferral as routine/KB — org-wide default-role provisioning
+// is deferred). `createdById` stays the display-author; governance is the
+// SpiceDB `manage` (owner-role) tuple seeded from createdById at create.
+definition skill {
+  relation org: organization
+  relation workspace: workspace
+  relation owner: user
+  relation editor: user
+  relation commenter: user
+  relation viewer: user
+
+  permission view    = viewer + commenter + editor + owner + workspace->administer
+  permission comment = commenter + editor + owner + workspace->administer
+  permission edit    = editor + owner + workspace->administer
+  permission manage  = owner + workspace->administer
+}

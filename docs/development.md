@@ -37,19 +37,16 @@ To see every package result, use the recursive runner:
 pnpm -r --no-bail --workspace-concurrency=1 test
 ```
 
-### Known test dependency
+### Database schema checks
 
-Two package test sets read schema files from `packages/db`, which is not part of
-this seed yet:
+The agent-permission tests read the runtime authorization schema at
+`packages/db/spicedb/schema.zed`. Run live schema round-trip tests only against
+an isolated, disposable SpiceDB instance. They write the schema and test
+relationships; never point them at an existing instance.
 
-- `packages/agent-permission/src/kb-schema.test.ts` and
-  `packages/agent-permission/src/connection-consumers.test.ts` read
-  `packages/db/spicedb/schema.zed`.
-- `packages/deployment-mode/src/installation.test.ts` reads
-  `packages/db/prisma/schema.prisma`.
-
-The tests are kept as written and fail with `ENOENT` until that package is
-seeded. They are reported separately rather than skipped.
+The Prisma schema and migration chain are not yet in this seed. The deployment
+mode installation test still checks the real `packages/db/prisma/schema.prisma`
+and bootstrap migration; that test will fail until the Core database is seeded.
 
 ### Focused runs
 
