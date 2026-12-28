@@ -12,8 +12,6 @@
   "exports": {
     "./utils": "./src/utils.ts",
     "./theme.css": "./src/theme.css",
-    "./pixel-grid": "./src/pixel-grid.tsx",
-    "./dither-image": "./src/dither-image.tsx",
     "./ascii-waves": "./src/ascii-waves.tsx",
     "./auth-screen": "./src/components/ui/auth-screen.tsx",
     "./google-icon": "./src/components/ui/google-icon.tsx",
