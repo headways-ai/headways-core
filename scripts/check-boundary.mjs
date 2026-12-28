@@ -26,6 +26,11 @@ const dependencySections = [
 const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs)\/package\.json$/;
 const workspacePatterns = new Set(['packages/*', 'apps/docs']);
 const appPrefixes = ['apps/docs/'];
+const appFiles = new Set([
+  'apps/agent-runner/README.md',
+  'apps/agent-runner/src/open-broker-protocol.ts',
+  'apps/agent-runner/src/open-broker-protocol.test.ts',
+]);
 const restrictedName =
   /^(?:\.env(?:\.|$)|\.npmrc$|\.yarnrc(?:\.|$)|\.pnpmfile\.|\.netrc$|\.pypirc$|\.git-credentials$|\.gitmodules$|\.htpasswd$|(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.|$)|authorized_keys$|values.*prod.*\.ya?ml$|(?:credentials|service[-_]?account|secrets?).*\.(?:json|ya?ml|toml|ini|conf|txt)$)|kubeconfig|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate(?:\..*)?|tfplan|tfvars(?:\.json)?|sqlite3?|db|sql|dump|bak|mdb|env)$/i;
 const registryKey = /registry(?:url|server|host)?$|registries$/i;
@@ -130,6 +135,7 @@ function inspect(root, parseYaml) {
         rootFiles.has(path) ||
         (path.includes('/') &&
           (rootDirs.has(path.split('/')[0]) ||
+            appFiles.has(path) ||
             appPrefixes.some((prefix) => path.startsWith(prefix))))
       )
     ) {

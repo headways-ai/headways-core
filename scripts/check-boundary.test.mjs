@@ -560,3 +560,13 @@ test('exempts only exact reviewed template paths and still requires template con
   );
   assertRejected(root, ['RESTRICTED_PATH']);
 });
+
+test('accepts only the three exact reviewed isolated runner files', () => {
+  const root = createFixture();
+  writeFile(root, 'apps/agent-runner/README.md', '# slice\n');
+  writeFile(root, 'apps/agent-runner/src/open-broker-protocol.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/open-broker-protocol.test.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+  writeFile(root, 'apps/agent-runner/src/extra.ts', 'export {};\n');
+  assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+});
