@@ -570,3 +570,34 @@ test('accepts only the three exact reviewed isolated runner files', () => {
   writeFile(root, 'apps/agent-runner/src/extra.ts', 'export {};\n');
   assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
 });
+
+test('accepts only the reviewed ingest.enabled:false umbrella default and rejects nested values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\ningest:\n  enabled: false\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\ningest:\n  enabled: true\n',
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    [
+      'deploymentMode: self_hosted',
+      'ingest:',
+      '  enabled: false',
+      '  ingress:',
+      '    enabled: true',
+      '',
+    ].join('\n'),
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+});

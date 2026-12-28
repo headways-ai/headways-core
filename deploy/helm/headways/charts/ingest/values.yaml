@@ -1,0 +1,77 @@
+replicaCount: 2
+
+nameOverride: ''
+fullnameOverride: ''
+partOf: 'core'
+
+image:
+  # Required: the operator supplies both the image repository and tag. There is
+  # no built-in image or registry fallback.
+  repository: ''
+  tag: ''
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+
+config:
+  env: {}
+
+externalSecrets:
+  # Disabled by default; set enabled and every source explicitly when an
+  # External Secrets operator store is available.
+  enabled: false
+  secretName: ''
+  storeRef:
+    # Required when externalSecrets.enabled is true; no store is assumed.
+    name: ''
+    kind: ClusterSecretStore
+  # Each entry needs secretKey and remoteKey. Required when externalSecrets.enabled is true.
+  data: []
+
+secrets:
+  existingSecret: ''
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3005
+  annotations: {}
+
+ingress:
+  # Opt-in only. A public host list and class are operator-supplied; there is no
+  # default public ingress. TLS/managed-certificate annotations are not rendered
+  # by this chart; use externally managed certificates through ingress.annotations.
+  enabled: false
+  className: ''
+  annotations: {}
+  hosts: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: '1'
+    memory: 1Gi
+
+backendConfig:
+  # Optional GKE BackendConfig; disabled by default and release-scoped by default.
+  enabled: false
+  name: ''
+  healthCheckPath: '/health'
+  healthCheckPort: 3005
+
+nodeSelector: {}
+tolerations: []
+
+terminationGracePeriodSeconds: 30
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: ''

@@ -9,3 +9,6 @@ dependencies:
   - name: pgcat
     version: 0.1.0
     condition: pgcat.enabled
+  - name: ingest
+    version: 0.1.0
+    condition: ingest.enabled

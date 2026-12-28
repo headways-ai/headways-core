@@ -52,6 +52,7 @@ const helmValues = 'deploy/helm/headways/values.yaml';
 const reviewedTemplateKinds = new Map([
   ['deploy/helm/headways/charts/pgcat/templates/secret-config.yaml', 'Secret'],
   ['deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/ingest/templates/serviceaccount.yaml', 'ServiceAccount'],
 ]);
 
 function isObject(value) {
@@ -334,11 +335,13 @@ function inspect(root, parseYaml) {
       continue;
     const document = config(path, false);
     if (path === helmValues && isObject(document)) {
-      settings(path, document, ['deploymentMode', 'pgcat']);
-      if (document.pgcat !== undefined) {
-        const pgcat = document.pgcat;
-        if (!isObject(pgcat) || Object.keys(pgcat).length !== 1 || pgcat.enabled !== false)
-          add('RESTRICTED_SETTING', path);
+      settings(path, document, ['deploymentMode', 'pgcat', 'ingest']);
+      for (const name of ['pgcat', 'ingest']) {
+        if (document[name] !== undefined) {
+          const value = document[name];
+          if (!isObject(value) || Object.keys(value).length !== 1 || value.enabled !== false)
+            add('RESTRICTED_SETTING', path);
+        }
       }
     }
     registries(path, document);
