@@ -1,0 +1,30 @@
+{
+  "name": "@headways/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/normalizer/index.ts",
+      "import": "./src/normalizer/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "echo 'noop: @headways/ingest normalizer slice is consumed from source'",
+    "test": "vitest run",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@headways/otel-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@headways/connector-anthropic": "workspace:*",
+    "@headways/connector-openai": "workspace:*",
+    "@types/node": "^25.9.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.1"
+  }
+}

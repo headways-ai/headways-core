@@ -23,13 +23,25 @@ const dependencySections = [
   'optionalDependencies',
   'peerDependencies',
 ];
-const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs)\/package\.json$/;
-const workspacePatterns = new Set(['packages/*', 'apps/docs']);
+const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs|apps\/ingest)\/package\.json$/;
+const workspacePatterns = new Set(['packages/*', 'apps/docs', 'apps/ingest']);
 const appPrefixes = ['apps/docs/'];
 const appFiles = new Set([
   'apps/agent-runner/README.md',
   'apps/agent-runner/src/open-broker-protocol.ts',
   'apps/agent-runner/src/open-broker-protocol.test.ts',
+  'apps/ingest/README.md',
+  'apps/ingest/eslint.config.mjs',
+  'apps/ingest/package.json',
+  'apps/ingest/src/normalizer/chatgpt.ts',
+  'apps/ingest/src/normalizer/claude.ts',
+  'apps/ingest/src/normalizer/index.ts',
+  'apps/ingest/tests/unit/connectors/anthropic.test.ts',
+  'apps/ingest/tests/unit/connectors/openai.test.ts',
+  'apps/ingest/tests/unit/normalizer-dispatch.test.ts',
+  'apps/ingest/tests/unit/normalizer.test.ts',
+  'apps/ingest/tsconfig.json',
+  'apps/ingest/vitest.config.ts',
 ]);
 const restrictedName =
   /^(?:\.env(?:\.|$)|\.npmrc$|\.yarnrc(?:\.|$)|\.pnpmfile\.|\.netrc$|\.pypirc$|\.git-credentials$|\.gitmodules$|\.htpasswd$|(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.|$)|authorized_keys$|values.*prod.*\.ya?ml$|(?:credentials|service[-_]?account|secrets?).*\.(?:json|ya?ml|toml|ini|conf|txt)$)|kubeconfig|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate(?:\..*)?|tfplan|tfvars(?:\.json)?|sqlite3?|db|sql|dump|bak|mdb|env)$/i;

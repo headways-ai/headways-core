@@ -16,7 +16,7 @@ const assetExtensions = new Set(
 );
 const assetManifest = 'config/publication/asset-provenance.yaml';
 const packageLicense = 'Apache-2.0';
-const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs)\/package\.json$/;
+const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs|apps\/ingest)\/package\.json$/;
 
 function repositoryPaths(root) {
   const paths = new Set();
