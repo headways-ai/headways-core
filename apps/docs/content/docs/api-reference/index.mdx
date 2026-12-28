@@ -1,0 +1,189 @@
+---
+title: API Reference
+description: REST API for integrating with the Headways platform.
+---
+
+The Headways API lets you work with skills, routines, connections, and organization data programmatically. This page lists the main endpoints.
+
+- **Production:** `https://api.headways.ai`
+- **Local:** `http://localhost:3001`
+
+The API also serves a generated OpenAPI reference at `/docs` and its specification at `/openapi.json`.
+
+## Authentication
+
+Most endpoints accept an API key:
+
+```bash
+curl -H "Authorization: Bearer sk_your_api_key" \
+  https://api.headways.ai/v1/me
+```
+
+Organization admins manage API keys under **Settings → API keys** (or **Admin → API keys** on Teams-plan organizations). A key is scoped to its organization and acts as the member it is assigned to. Endpoints used by the web app also accept a signed-in session cookie.
+
+API keys act in the Personal workspace. The Organization workspace requires a signed-in Enterprise admin session.
+
+## Error responses
+
+Error bodies carry a JSON `error` field. Some routes return a string code; others return an object with `code` and `message`. Routes may add extra fields such as `invalidKeys` or `invalidPaths`.
+
+```json
+{ "error": "not_found" }
+```
+
+```json
+{ "error": { "code": "CONNECTOR_NOT_FOUND", "message": "Connector 'foo' not found." } }
+```
+
+| Status | Meaning                                             |
+| ------ | --------------------------------------------------- |
+| 400    | Invalid request or malformed JSON                   |
+| 401    | Missing or invalid credentials                      |
+| 403    | Authenticated, but not allowed                      |
+| 404    | Not found, or hidden from the caller                |
+| 409    | Conflict                                            |
+| 413    | Payload too large                                   |
+| 422    | Valid JSON that fails a validation or business rule |
+| 429    | Rate limited                                        |
+| 500    | Server error                                        |
+| 503    | A dependency is unavailable                         |
+
+## Endpoints
+
+### Health
+
+| Method | Path            | Description        |
+| ------ | --------------- | ------------------ |
+| `GET`  | `/health`       | Service liveness   |
+| `GET`  | `/health/ready` | Database readiness |
+
+### Me
+
+| Method | Path              | Description                               |
+| ------ | ----------------- | ----------------------------------------- |
+| `GET`  | `/v1/me`          | Get the current user or API key principal |
+| `GET`  | `/v1/me/installs` | List the current user's installed skills  |
+
+### Skills
+
+| Method   | Path                                 | Description                                                                             |
+| -------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `GET`    | `/v1/skills`                         | List skills in the organization; supports archived, visibility, page, and limit filters |
+| `POST`   | `/v1/skills`                         | Create a skill                                                                          |
+| `GET`    | `/v1/skills/:slug`                   | Get a skill                                                                             |
+| `PATCH`  | `/v1/skills/:slug`                   | Update skill metadata                                                                   |
+| `DELETE` | `/v1/skills/:slug`                   | Archive a skill                                                                         |
+| `POST`   | `/v1/skills/import`                  | Import a skill from source text or a bundle and create a draft                          |
+| `GET`    | `/v1/skills/:slug/draft`             | Get the current draft                                                                   |
+| `PUT`    | `/v1/skills/:slug/draft`             | Create or replace the current draft                                                     |
+| `PATCH`  | `/v1/skills/:slug/draft`             | Update fields on the current draft                                                      |
+| `GET`    | `/v1/skills/:slug/versions`          | List all versions of a skill                                                            |
+| `GET`    | `/v1/skills/:slug/versions/:version` | Get one version                                                                         |
+
+### Skill lifecycle
+
+| Method | Path                                                           | Description                        |
+| ------ | -------------------------------------------------------------- | ---------------------------------- |
+| `POST` | `/v1/skills/:slug/versions/:version/submit`                    | Submit a draft version for review  |
+| `POST` | `/v1/skills/:slug/versions/:version/approve`                   | Approve a version under review     |
+| `POST` | `/v1/skills/:slug/versions/:version/reject`                    | Reject a version under review      |
+| `POST` | `/v1/skills/:slug/versions/:version/publish`                   | Publish an approved version        |
+| `GET`  | `/v1/skills/:slug/versions/:version/sample-run`                | Get the sample run for a version   |
+| `PUT`  | `/v1/skills/:slug/versions/:version/sample-run`                | Store the sample run for a version |
+| `POST` | `/v1/skills/:slug/versions/:version/sample-run/capture-upload` | Upload a capture for a sample run  |
+
+### Skill collaborators
+
+| Method   | Path                                     | Description                       |
+| -------- | ---------------------------------------- | --------------------------------- |
+| `GET`    | `/v1/skills/:slug/collaborators`         | List a skill's collaborators      |
+| `PUT`    | `/v1/skills/:slug/collaborators/:userId` | Add or change a collaborator role |
+| `DELETE` | `/v1/skills/:slug/collaborators/:userId` | Remove a collaborator             |
+| `GET`    | `/v1/skills/:slug/role`                  | Get the caller's role on a skill  |
+
+### Skill runs, installs, and feedback
+
+| Method  | Path                                  | Description                                    |
+| ------- | ------------------------------------- | ---------------------------------------------- |
+| `GET`   | `/v1/skill-stats`                     | Run and install statistics for visible skills  |
+| `GET`   | `/v1/skills/:slug/runs`               | List a skill's runs                            |
+| `GET`   | `/v1/skills/:slug/runs/:runId/events` | List events for a skill run                    |
+| `POST`  | `/v1/skill-runs`                      | Create a skill run for telemetry               |
+| `POST`  | `/v1/skill-runs/:runId/events`        | Emit one or more events for a run              |
+| `PATCH` | `/v1/skill-runs/:runId`               | Finalize a run                                 |
+| `GET`   | `/v1/skill-runs/:runId/events`        | List a run's events                            |
+| `POST`  | `/v1/skills/:slug/installs`           | Record the caller's install of a skill version |
+| `GET`   | `/v1/skills/:slug/feedback`           | List feedback on a skill                       |
+| `POST`  | `/v1/skills/:slug/feedback`           | Submit feedback on a skill                     |
+| `PATCH` | `/v1/skills/:slug/feedback/:id`       | Update a feedback item's status                |
+| `GET`   | `/v1/skills/:slug/activity`           | Recent version activity for a skill            |
+
+### Routines
+
+| Method | Path                           | Description                                        |
+| ------ | ------------------------------ | -------------------------------------------------- |
+| `POST` | `/v1/routines/:routineId/runs` | Start a published Personal routine from an API key |
+
+The trigger call requires an organization API key and an `Idempotency-Key` header (at most 128 characters). The optional JSON body accepts a `payload` object (at most 32 KB), which is added to the run's starting context. It returns `201` with `runId` and `status`. Only Personal routines can be triggered.
+
+### Protection rules
+
+| Method | Path                                     | Description                                |
+| ------ | ---------------------------------------- | ------------------------------------------ |
+| `GET`  | `/v1/orgs/me/protection-rules`           | Get organization-level protection rules    |
+| `PUT`  | `/v1/orgs/me/protection-rules`           | Update organization-level protection rules |
+| `GET`  | `/v1/orgs/skills/:slug/protection-rules` | Get a skill's protection-rule overrides    |
+| `PUT`  | `/v1/orgs/skills/:slug/protection-rules` | Update a skill's protection-rule overrides |
+
+### Organization activity
+
+| Method | Path                       | Description                                                        |
+| ------ | -------------------------- | ------------------------------------------------------------------ |
+| `GET`  | `/v1/orgs/me/activity`     | Recent organization audit events; optional `limit` query parameter |
+| `GET`  | `/v1/orgs/me/audit/export` | Export audit events; JSON by default, CSV with `?format=csv`       |
+
+### Insights
+
+| Method | Path                            | Description                                          |
+| ------ | ------------------------------- | ---------------------------------------------------- |
+| `GET`  | `/v1/insights/overview`         | Organization adoption summary                        |
+| `GET`  | `/v1/insights/skills`           | Weekly run history for visible skills                |
+| `GET`  | `/v1/insights/skills/:slug`     | Detailed run, event, and recent-run data for a skill |
+| `GET`  | `/v1/insights/team-usage/:slug` | Per-user usage of a skill                            |
+
+### Connections
+
+| Method   | Path                                    | Description                                                          |
+| -------- | --------------------------------------- | -------------------------------------------------------------------- |
+| `GET`    | `/v1/connections`                       | List the caller's personal connections                               |
+| `POST`   | `/v1/connections`                       | Create a personal connection record for a connector key              |
+| `POST`   | `/v1/connections/:connectorKey/connect` | Begin an OAuth connect flow and return its authorize URL             |
+| `DELETE` | `/v1/connections/:id`                   | Remove a personal connection                                         |
+| `POST`   | `/v1/connections/:id/sync`              | Request an on-demand sync for a personal connection that supports it |
+
+### Connectors
+
+| Method | Path             | Description                                                                            |
+| ------ | ---------------- | -------------------------------------------------------------------------------------- |
+| `GET`  | `/v1/connectors` | List the connector catalog, organization enablement, and the caller's connection state |
+
+### Data sync
+
+These endpoints require an organization owner or admin.
+
+| Method   | Path                               | Description                                                         |
+| -------- | ---------------------------------- | ------------------------------------------------------------------- |
+| `GET`    | `/v1/sync/pipelines`               | List data-sync pipelines                                            |
+| `POST`   | `/v1/sync/pipelines`               | Create a data-sync pipeline                                         |
+| `GET`    | `/v1/sync/pipelines/:id`           | Get a pipeline                                                      |
+| `PATCH`  | `/v1/sync/pipelines/:id`           | Update a pipeline                                                   |
+| `DELETE` | `/v1/sync/pipelines/:id`           | Delete a pipeline                                                   |
+| `POST`   | `/v1/sync/pipelines/:id/trigger`   | Start a pipeline run now                                            |
+| `GET`    | `/v1/sync/pipelines/:id/runs`      | List a pipeline's runs                                              |
+| `GET`    | `/v1/sync/pipelines/:id/documents` | List a pipeline's synced documents                                  |
+| `GET`    | `/v1/sync/runs`                    | List sync runs                                                      |
+| `GET`    | `/v1/sync/sources/:key/setup`      | Get setup requirements and the organization connection for a source |
+
+## Other surfaces
+
+The web app also uses routes under `/v1/workspace` for workstreams, routines, knowledge bases, files, runs, and notifications, and SCIM provisioning lives under `/scim/v2`. These surfaces are not summarized on this page. The generated OpenAPI reference at `/docs` covers the routes that publish schemas.

@@ -5,9 +5,8 @@ portable data between compatible Headways installations. It is the public
 portability contract, not a backup replacement and not a mechanism for copying
 control-plane state or live credentials.
 
-The normative format is the
-[Portable Organization Archive v1 contract](../../specs/008-open-source-platform/contracts/portable-archive.md)
-and the [manifest schema](../../contracts/archive/v1/manifest.schema.json).
+The normative format is defined by the
+[manifest schema](../../contracts/archive/v1/manifest.schema.json).
 
 ## Operations
 

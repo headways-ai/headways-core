@@ -1,0 +1,122 @@
+---
+title: Commenting
+description: How anchored comments are assembled from the shared components, and what every surface owes the reader.
+---
+
+Commenting is the same experience everywhere it appears: select a passage, a pill offers to comment on it, the comment lands in a card beside the text, and the passage stays marked for whoever reads the page next. Knowledge base pages, skill reviews and routine reviews all render it from the components below.
+
+## The parts
+
+<Cards>
+  <Card title="Selection Actions" href="/design/components/selection-actions">
+    The pill beside the selection. Where a comment starts.
+  </Card>
+  <Card title="Comment Highlight" href="/design/components/comment-highlight">
+    The mark over the passage, and the control that opens its thread.
+  </Card>
+  <Card title="Comment Rail" href="/design/components/comment-rail">
+    The column beside the text that holds the threads.
+  </Card>
+  <Card title="Comment Thread Card" href="/design/components/comment-thread-card">
+    One thread, with its entries grouped by author.
+  </Card>
+  <Card title="Comment Composer" href="/design/components/comment-composer">
+    Writing a comment or a reply.
+  </Card>
+  <Card title="Comment Mention Picker" href="/design/components/comment-mention-picker">
+    Pulling a teammate into the thread.
+  </Card>
+</Cards>
+
+## How a surface assembles them
+
+The reading column is the coordinate space for everything: highlights are positioned in it, and the rail is pinned to the container's right edge. Size and place that column from `useCommentLayout`, measured on the area the column lives in, so the rail always has room and the text is never reflowed by opening comments.
+
+```tsx
+import { COMMENT_RAIL, COMMENT_RAIL_LEFT_CSS, CommentRail, CommentRailCard,
+  useCommentLayout, layoutCommentRail, sanitizeCommentRect } from '@repo/ui/comments/rail';
+import { CommentHighlight, CommentHighlightKeyframes } from '@repo/ui/comments/highlight';
+import { CommentThreadCard, CommentThreadEntries, CommentEntry,
+  CommentBadgeRow } from '@repo/ui/comments/thread-card';
+import { CommentComposer } from '@repo/ui/comments/composer';
+
+// One mark per line of every anchored passage.
+{threads.flatMap((thread) =>
+  thread.rects.map((r, i) => {
+    const rect = sanitizeCommentRect(r, contentRight);
+    return rect ? (
+      <CommentHighlight
+        key={i}
+        rect={rect}
+        tone="selection"
+        state={thread.id === openId ? 'open' : thread.resolved ? 'resolved' : 'default'}
+        aria-label="Open comment thread"
+        onClick={() => open(thread)}
+      />
+    ) : null;
+  }),
+)}
+<CommentHighlightKeyframes />
+
+// The column is sized and placed by the layout; the rail takes the rest.
+const layout = useCommentLayout(containerEl, commentsOpen);
+
+<div style={{ maxWidth: layout.contentWidth, marginLeft: layout.contentOffset }}>
+  {/* the page text */}
+</div>
+
+// One card per thread, pinned beside its passage. The open thread keeps its
+// anchor and the rest of the stack gives way around it.
+<CommentRail hidden={!layout.railFits}>
+  {layoutCommentRail(items, { activeKey: openId }).map(({ key, top }) => (
+    <CommentRailCard key={key} id={key} top={top} left={layout.railLeft}
+      width={layout.railWidth} onHeight={report} clip={!(key === openId && pickerOpen)}>
+      <CommentThreadCard expanded={key === openId} onOpen={() => open(key)}>
+        <CommentBadgeRow>
+          {key === openId ? (
+            <Button variant="ghost" size="icon-xs" aria-label="Resolve thread" onClick={resolve}>
+              <Check />
+            </Button>
+          ) : null}
+        </CommentBadgeRow>
+        <CommentThreadEntries scroll={key === openId}>
+          {entries.map((entry) => (
+            <CommentEntry key={entry.id} author={entry.author} image={entry.authorImage}
+              time={relativeTime(entry.createdAt)} body={entry.body} showName />
+          ))}
+        </CommentThreadEntries>
+        {key === openId ? (
+          <CommentComposer {...composer} submitLabel="Reply" placeholder="Reply…" />
+        ) : null}
+      </CommentThreadCard>
+    </CommentRailCard>
+  ))}
+</CommentRail>
+```
+
+## Rules every surface follows
+
+- **Comments are opt-in.** The layer is off until someone asks for it, and the control that turns it on turns off the highlights with it. Starting a comment reveals it.
+- **A comment is always about a passage.** There is no page-level comment: a thread with nothing to mark has nowhere to live, so a reading surface drops it rather than showing it detached. Reviews are the exception and badge it instead, because a reviewer needs to see feedback whose line has since changed.
+- **Nothing stored is unreachable.** A page's history lists every thread on it, including the ones the page cannot show: closed ones, and older ones written before a comment had to be about a passage. History is on every kind of page, so a PDF or a spreadsheet that renders no comment layer still has somewhere its threads can be read and closed.
+- **The mark and the card are one object.** Clicking a highlight fills the passage, opens the card and focuses the reply box. Anything that opens a thread does all three. Hovering a card leans it a few pixels toward the passage it is about, so the pairing is visible before the click.
+- **The open thread keeps its anchor.** At rest every card sits as close to its passage as it can without covering its neighbour. Once a thread is open it takes its anchor exactly and the stack moves out of the way, cards above going up and cards below going down: reading and answering is when the tie to the passage matters most.
+- **A comment being written is the box, not a card.** A new comment has no thread to card up yet, so the composer stands on its own beside the passage. It starts one line tall and grows with the text.
+- **The reply box is full width and carries no avatar.** Whoever is typing knows who they are, so the box spends its width on the text instead.
+- **Colour follows the surface.** A reading surface marks a commented passage in its own selection colour; a diff marks it in review amber, because green and red already mean something there.
+- **Resolve is reversible.** A resolved thread stays readable, muted and badged, and offers Reopen. It also stays on the page's history, under Comments, where it can be reopened long after it left the margin.
+- **A comment's actions live on the comment.** They float at its top right on hover, so the rail at rest is comment text and nothing else. Resolve sits on the thread's first comment only, since a reply cannot be resolved on its own; Edit and Delete are offered on what the reader wrote. Deleting a thread's first comment takes its replies with it, because a reply is only ever reachable through its root.
+- **The rail is a drawer pinned to the right edge.** On a reading column it takes its own width: the page's outer container gets narrower and the column re-centres in what is left, keeping its own width until the edges push it in. Opening comments never reflows the text. On a window too narrow to spare the width, the drawer overlays the page instead, so a thread stays readable and answerable on a phone; only where no drawer fits at all do the comment controls go away.
+- **Pages laid out around their own full width show one thread at a time.** A knowledge base HTML page has no margin to give a column of cards, so each thread is a mark in the gutter and only the open one floats. `commentPopoverPlacement` takes one input, the selection pill's own box, and hangs the card off it: below its lower edge, aligned to its left edge; where the card would run past the container from there it takes the pill's right edge instead, swapping which end it hangs from rather than drifting off the pill. The pill sits off the passage's bottom right corner, so the card never covers the words it is about. The surface that raises the pill measures it and hands the box over, because a passage's own rects cannot describe it: the pill rides the last line of words, and inside a table the row's box is as tall as the row and as wide as the column. A thread opened from the margin comes through the same door: its mark reports the passage to the page, which raises the pill on it, so there is one placement to keep right rather than two that drift apart. Threads whose passages end on the same line stack their marks like faces, since the margin is one column wide; hovering the stack deals them out to the left and tints the passage each one belongs to.
+- **Pages wider than a reading column get an overlaid drawer instead.** Knowledge base HTML is authored around tables and diagrams, so taking width from it would reflow the page every time someone opened the comments. There the drawer floats over the page (`mode: 'overlay'`) and the page keeps its own max width.
+- **Every entry shows its author.** A thread is a conversation, so each entry sits beside its author's avatar and carries their name and time in text. The same pair is on every avatar on hover, for the collapsed card where only the opening comment is shown.
+
+## Anchoring
+
+The stored anchor is a quote triplet: the exact text plus up to 32 characters of context on each side. On load, each triplet is resolved against the rendered page and the occurrence whose context agrees best wins, which is what puts a comment on the right instance of a phrase that repeats. Rects are recomputed from that resolution on every layout change and never persisted.
+
+<Callout title="Where the logic lives">
+  The components are presentational. Anchor capture and resolution, the fetcher calls, and who may
+  comment stay with the surface: `AnnotationLayer` in the web app owns them for all three surfaces
+  today.
+</Callout>

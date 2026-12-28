@@ -1,0 +1,13 @@
+{
+  "title": "Connector Reference",
+  "pages": [
+    "granola",
+    "gmail",
+    "google-calendar",
+    "teams",
+    "slack",
+    "notion",
+    "sharepoint",
+    "salesforce"
+  ]
+}

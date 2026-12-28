@@ -1,0 +1,160 @@
+---
+title: Salesforce
+description: Connect Salesforce so agents can query and manage records, and run your flows — plus org JWT credentials and custom SOQL queries for Data Sync.
+---
+
+The Salesforce connector plugs your workspace's agents into your Salesforce org: they can run SOQL/SOSL queries, read and write records, describe objects, and invoke autolaunched flows and Apex actions. A separate **organization credential** (JWT Bearer) is the substrate for Data Sync pipelines — it exposes no agent tools.
+
+## Before You Start
+
+- Agents connect through **each member's own Salesforce account** (OAuth), so agents see exactly what that member can see.
+- A Salesforce admin registers a **Connected App** for your org and pastes its consumer key and secret into Headways. Salesforce has no self-service app registration.
+- Org credentials are **not** agent-forwardable: the org connection is reserved for Data Sync pipelines and appears in no agent capability manifest.
+
+## Personal (user) connection
+
+Each member signs in with their own Salesforce account.
+
+### 1. Create a Connected App
+
+In Salesforce, go to **Setup → App Manager → New Connected App** and enable OAuth settings.
+
+### 2. Add the callback URL
+
+Paste the **Redirect URI** shown on the connector page (in Headways) into the Connected App's callback URL.
+
+### 3. Select OAuth scopes
+
+Add `api`, `refresh_token`, and `offline_access`, and enable **Require secret for web server flow**.
+
+### 4. Enter the values in Headways
+
+On the Salesforce connector page, paste the **consumer key** (client ID) and **consumer secret**, then save. Members choose **production** or **sandbox** at connect time — production signs in at `login.salesforce.com`, sandbox at `test.salesforce.com`.
+
+## Organization credentials (JWT Bearer, Data Sync)
+
+For headless, org-wide pipelines. This credential is validated with a first token mint when saved.
+
+### 1. Create a Connected App for JWT
+
+In Salesforce, go to **Setup → App Manager → New Connected App**. Enable **Use digital signatures** and **Enable JWT Bearer Flow**.
+
+### 2. Generate a keypair and upload the certificate
+
+Generate an RSA keypair (for example with `openssl`). Upload the **public certificate** to the Connected App and keep the **private key**. The certificate CN only matters as a shortcut: Headways uses it as the integration username when it is email-shaped (e.g. `CN=integration@acme.com`). Otherwise the CN can be anything — enter the Salesforce username in step 4.
+
+### 3. Pre-authorize the integration user
+
+On the Connected App's **Manage** page, choose **Admin approved users are pre-authorized** and add the integration user. Note its exact username — you enter it in step 4. That user's permissions bound what a pipeline can read.
+
+### 4. Enter the values in Headways
+
+Paste the **consumer key**, select the **login host** (production or sandbox), enter the **integration username** (the exact Salesforce username of the pre-authorized user), then paste the **private key** and **certificate**. Headways runs a validating token mint on save and tracks the certificate's expiry — renew it before it lapses to avoid a relink.
+
+## Custom Data Sync
+
+A Data Sync pipeline can be driven by a query you write. An organization admin saves **one read-only SOQL query on one sync**, so the same Salesforce org connection can back several syncs with different queries — each with its own field selection and its own progress. Every later run keeps the matching records up to date.
+
+A record that stops matching the query is **not** deleted from Headways. Disappearing from a result is not a deletion signal: records you already imported stay put until your existing retention rules remove them.
+
+```sql
+SELECT Id, SystemModstamp, Name FROM Account WHERE Industry = 'Technology'
+```
+
+### What a query must contain
+
+- **Exactly one `SELECT` statement.** One object, one result shape.
+- **Explicit stored scalar fields.** Name the fields you want. No calculated fields, no aliases, no wildcards.
+- **`Id` and `SystemModstamp`.** Headways uses these to identify each record and to discover changes. `SystemModstamp` is record metadata — you never filter on it yourself.
+- **One queryable, replicable object.** The integration user on the selected connection must be able to read it.
+
+An optional `WHERE` narrows the result using only that same record:
+
+- parentheses and `AND` / `OR`
+- `=`, `!=`, `<`, `<=`, `>`, `>=`
+- fixed literals typed to match the field — quoted text, numbers, booleans, dates and date-times, and `null`
+
+Limits: **4 KiB** of query text, **50** selected fields, **8** levels of filter nesting, and the finished request — including the clauses Headways adds for batching — must still fit within Salesforce's URL length budget.
+
+### What a query cannot contain
+
+- **Relationship fields or paths** — `Owner.Name`, `Account.Name`, anything reached through `__r`
+- **Subqueries** — a nested `SELECT` inside the field list
+- **Functions and aggregates** — `COUNT()`, `CALENDAR_YEAR()`, `FORMAT()`, and similar
+- **Aliases** — `SELECT Name AS ...`
+- **Wildcards** — `SELECT *`
+- **Your own ordering, paging, or row limits** — `ORDER BY`, `LIMIT`, `OFFSET`
+- **Locking modifiers** — `FOR VIEW`, `FOR UPDATE`
+- **Relative dates** — `TODAY`, `YESTERDAY`, `LAST_N_DAYS:30`, and other moving windows
+- **Filtering on `SystemModstamp`** — filter a record field such as `CreatedDate` instead
+
+These aren't arbitrary restrictions. A query whose result changes without a change to the record — a moving date window, a field on a related record — can't be tracked reliably, and a query that pages itself can't be recovered batch by batch. Setup rejects them up front rather than importing something it can't keep correct.
+
+### Set up a custom sync
+
+1. **Connect an organization credential.** Use the JWT Bearer organization credential above, connected against your **My Domain** login host. A personal connection, or one from another organization, can't be used.
+2. **Open the sync form.** Go to **Settings → Connectors → Data Sync → New** and choose **Salesforce**.
+3. **Pick the connection.** The sync is bound to that exact connection and won't substitute another one later.
+4. **Enter the query.** Setup shows the example, the required fields, and the no-deletion behavior so the selection is clear before you commit.
+5. **Check it.** **Check** validates the query against the selected connection without importing anything. A query that matches no records is still valid; a query with an unreadable field or an unsupported shape is not.
+6. **Save.** Saving validates the query again before the sync is created. **Resume** checks it once more when you re-enable a paused sync.
+
+### Changing what a sync imports
+
+The query and the connection are **immutable** once the sync exists: you can't edit either, and you can't re-point the sync at a different connection. There is no in-place re-import. This is deliberate: the records already imported came from exactly that query, and reconciling them against a changed selection is more error-prone than starting clean.
+
+To import a different set of records or fields, create a **new** sync with a fresh import, then pause the old one when you no longer need it. Several syncs can share one connection without interfering: each tracks its own progress and stores its own copy of a record with only the fields its query selected, so a grant on one sync never exposes another sync's extra fields.
+
+### When a run stops
+
+Run history groups failures by cause and tells you the next step. It never shows Salesforce's raw response text.
+
+- **Query or schema problem.** The saved query no longer validates, or a selected field or object changed in Salesforce. Correct the field or object in Salesforce, or create a replacement sync with an adjusted query.
+- **Access problem.** The integration user lost read access to a selected field or object. Ask your Salesforce admin to restore it for that user; the sync does not fall back to a wider query or a different connection.
+- **Throttling or a temporary Salesforce problem.** The run hit API limits or an outage. These are retryable: the next run continues from the last safe point, so nothing is skipped or duplicated.
+- **Replication coverage.** A run that reads everything Salesforce has published completes, even when a related object is still catching up — sandbox replication can lag for hours, and that lag is not a failure. The next scheduled run continues from the same safe position. If the changes can no longer be processed safely at all, automatic runs stop, the sync is reported as blocked, and the next step is to pause it and — once source load permits — create a replacement sync with the same query and a fresh import. That replacement restores the records that currently match, not the historical versions that could not be read.
+
+A sync also stops with guidance when the Salesforce organization or the integration user behind the connection changes. Restore the original connection to resume; otherwise create a replacement sync. Rotating the key or certificate for the same organization and user keeps the sync running.
+
+### Limits and behavior
+
+- **No deletes.** A record missing from a run's results is never removed from Headways.
+- **No source writes.** Sync only reads from Salesforce; it never changes a record there.
+- **No endpoints or agent tools.** The query drives import only. It adds no capability to any agent, and no arbitrary API call is made on its behalf.
+- **Existing rules still apply.** Retention, destinations, routing, and permissions are unchanged, and access is granted per sync — the same connection can be shared differently across the syncs that use it.
+- **Headways owns change tracking.** You don't set a change window, a resume position, or a row cap; batching, paging, and progress are managed for you.
+
+## What the Agent Can Do
+
+Agents read freely; anything that writes or runs a business process pauses for your approval.
+
+### Query and search
+
+- `soql_query` — run a SOQL query and return matching records. No approval. Scope: `api`.
+- `soql_continue` — fetch the next page of a query from a prior `nextRecordsUrl`. No approval.
+- `sosl_search` — full-text search across records. No approval.
+
+### Read records
+
+- `record_get` — read one record by object and id, optionally projecting fields. No approval.
+- `describe_object` — describe an object's fields and metadata. No approval.
+- `list_objects` — list the org's objects and their capabilities. No approval.
+
+### Write records
+
+- `record_create` — create a record. **Requires approval.**
+- `record_update` — update fields on a record (partial). **Requires approval.**
+- `record_delete` — delete a record. **Requires approval.**
+
+### Run processes
+
+- `flow_invoke` — invoke an autolaunched Flow by API name with its declared inputs. **Requires approval.**
+- `apex_list` — list the Apex invocable actions in the org. This is an admin-only discovery endpoint; if access is denied, contact your Salesforce admin or invoke a known action by class name. No approval.
+- `apex_invoke` — invoke an Apex action by class name. **Requires approval.**
+
+## Security Notes
+
+- All agent traffic flows through the egress gateway, which allows only `*.salesforce.com` and the REST data paths, and injects the token there — the agent never holds a credential.
+- Salesforce enforces each member's object, field, and sharing rules; permission and API-limit errors are relayed verbatim.
+- Refresh tokens, private keys, and certificates are stored encrypted server-side and never returned to the browser.
+- Refresh-token rotation (single-use Connected Apps) is persisted automatically; a revoked credential flips the connection to **needs reconnect**.

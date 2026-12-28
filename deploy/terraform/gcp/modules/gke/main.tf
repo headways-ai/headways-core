@@ -13,9 +13,7 @@ resource "google_container_cluster" "this" {
   #
   # WARNING: datapath_provider is ForceNew. Adding, changing, or removing it makes
   # `terraform apply` DESTROY AND RECREATE the cluster and all node pools in one run.
-  # This must be applied from an EXTERNAL context (not arc-runner-set) during a
-  # maintenance window — see the runbook:
-  #   wiki/pages/engineering/agent-workspace/gke-dataplane-v2-recreate.md
+  # This must be applied from an external context during a maintenance window.
   # Do NOT also add a Calico `network_policy {}` block — DPv2 enforces NetworkPolicy
   # natively and the two are mutually exclusive.
   datapath_provider = "ADVANCED_DATAPATH"

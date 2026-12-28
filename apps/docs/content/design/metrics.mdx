@@ -1,0 +1,55 @@
+---
+title: Metric Cards
+description: The KPI card pattern; anatomy, differential variants, and loading states.
+---
+
+A metric card displays a single KPI: a label, a large value, an optional change indicator, and an optional sparkline. There is no shared component in `packages/ui` yet; this page is the pattern spec, rendered live from tokens, that an implementation must match.
+
+## Anatomy
+
+<MetricCardDemo />
+
+| Slot         | Spec                                                          |
+| ------------ | ------------------------------------------------------------- |
+| Container    | `bg-card border-border rounded-lg`, `var(--spacing-lg)` padding |
+| Label        | `text-2xs font-medium uppercase tracking-widest text-foreground-muted` |
+| Value        | `text-3xl font-light text-foreground`, one line, never wraps  |
+| Differential | `text-xs font-medium`, colored by variant                     |
+| Sparkline    | Inline SVG, `var(--chart-1)` stroke, no axes                  |
+
+## Differential variants
+
+The change indicator encodes direction with a status text token. Direction words ("up", "this week") stay in the copy so color is not the only channel.
+
+| Variant  | Token                     | Example         |
+| -------- | ------------------------- | --------------- |
+| Positive | `--success-foreground`    | +12 this week   |
+| Negative | `--destructive-default`   | +9 since Monday |
+| Neutral  | `--foreground-muted`      | No change       |
+
+<Callout title="Positive is about the metric, not the number">
+  A rising review backlog is negative even though the number went up. Pick the variant by whether
+  the change is good, not by its sign.
+</Callout>
+
+## Values
+
+- Format with the same rules as [Writing](/design/writing): numerals, compact units ("1.2k", "87%", "45s")
+- No more than one decimal place; precision belongs in the drill-down, not the card
+- Missing data renders an en-dash style placeholder ("--"), never zero
+
+## Loading
+
+Skeleton blocks match the slot layout so the card does not jump on load. Use `bg-muted animate-pulse` and `aria-busy="true"` on the grid.
+
+<MetricCardLoadingDemo />
+
+## Layout
+
+Metric cards sit in a responsive grid, three or four per row on desktop, stacked on mobile, with `var(--spacing-md)` gaps. Cards in one row share the same slots; do not mix sparkline and non-sparkline cards in a single row.
+
+## Related
+
+- [Charts](/design/charts) for the sparkline and series palette
+- [Color Usage](/design/colors) for the status text tokens
+- [Writing](/design/writing) for number formatting

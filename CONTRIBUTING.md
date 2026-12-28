@@ -1,6 +1,6 @@
 # Contributing to Headways
 
-Thank you for helping improve Headways. This guide covers the normal contribution path. Detailed architecture and local setup notes are in [the contributor docs](apps/docs/content/docs/contributing/development.mdx).
+Thank you for helping improve Headways. This guide covers the normal contribution path. Detailed architecture and local setup notes are in [the contributor docs](docs/development.md).
 
 ## Before you start
 

@@ -1,0 +1,20 @@
+{
+  "title": "Platform",
+  "pages": [
+    "---Getting Started---",
+    "index",
+    "getting-started",
+    "---Concepts---",
+    "concepts",
+    "---Connector Reference---",
+    "connectors",
+    "---Extensions---",
+    "extensions",
+    "---Contributing---",
+    "contributing",
+    "---Operators---",
+    "operators",
+    "---API Reference---",
+    "api-reference"
+  ]
+}

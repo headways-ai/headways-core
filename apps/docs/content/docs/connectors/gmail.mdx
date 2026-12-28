@@ -1,0 +1,38 @@
+---
+title: Gmail
+description: Connect Gmail so agents can search and read mail, read threads, and create drafts or send email with approval.
+---
+
+The Gmail connector connects as the member who authorized it. It is a personal connection, used by that member's Personal runs.
+
+## Before You Start
+
+- A Google account (Gmail or Google Workspace).
+- An organization admin must enable Gmail in **Settings → Connectors**.
+- Connect Gmail from your personal settings. During the connect flow, Google asks for read access to your mail and permission to create drafts and send messages.
+
+## What the Agent Can Do
+
+| Tool            | Does                                                        | Approval     | Google scope     |
+| --------------- | ----------------------------------------------------------- | ------------ | ---------------- |
+| `messages_list` | List message ids matching a Gmail search query              | Not required | `gmail.readonly` |
+| `messages_get`  | Read one message                                            | Not required | `gmail.readonly` |
+| `thread_get`    | Read one thread                                             | Not required | `gmail.readonly` |
+| `profile`       | Read the mailbox owner's Gmail profile                      | Not required | `gmail.readonly` |
+| `drafts_create` | Create a draft. The draft is not sent                       | Required     | `gmail.compose`  |
+| `messages_send` | Send a message, optionally as a reply in an existing thread | Required     | `gmail.compose`  |
+
+Reads run without approval. `drafts_create` and `messages_send` are writes; they require approval unless the routine's execution mode allows the write.
+
+## Security Notes
+
+- **Restricted egress.** Requests go through the egress gateway to `gmail.googleapis.com` and `www.googleapis.com`, only on the profile, message, thread, and draft paths.
+- **Your mailbox.** The agent acts as the connected member and sees only that member's mail.
+- **Validated inputs.** Message and thread ids are validated, and header values are checked for line breaks that could inject additional headers.
+- **Sending is gated.** Interactive runs ask before a send; a routine follows its execution mode.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, tools, and approvals
+- [Workstreams](/docs/concepts/workstreams) — where mail-reading and drafting work runs
+- [Routines](/docs/concepts/routines) — scheduled work that uses Gmail tools

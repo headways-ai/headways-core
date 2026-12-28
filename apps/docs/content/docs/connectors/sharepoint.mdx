@@ -1,0 +1,68 @@
+---
+title: SharePoint
+description: Let agents browse SharePoint sites and document libraries, read files, draft file uploads, and create new folders for your approval.
+---
+
+The SharePoint connector plugs your workspace's agents into your organization's SharePoint: they can find sites, walk document libraries, read file contents, draft new or updated files, and create new folders for you to approve.
+
+## Before You Start
+
+- The connector uses your **work or school Microsoft account** — personal Microsoft accounts can't connect.
+- No admin consent is required. The connector requests delegated scopes only, so you can connect it yourself.
+- It shares a single Microsoft sign-in with the Teams and Outlook connectors — connect one and the others reuse the same credential.
+
+## What the Agent Can Do
+
+Agents navigate SharePoint top-down: find the site, list its document libraries, browse folders, then read files. This keeps every step scoped to what your account can already see.
+
+### Find sites
+
+`sites_search` — search SharePoint sites by name. Start here when you don't already know the site's address; use the direct lookup below when you do. No approval required. Scope: `Sites.Read.All`.
+
+### Look up a site by path
+
+`site_by_path` — fetch a site directly when you already know its address: pass the hostname (e.g. `contoso.sharepoint.com`) and the site's path (e.g. `/sites/Finance`). Faster and more exact than searching by name. If the lookup fails, the agent can name the two likely causes: **wrong address** (check the path, or search by name instead), or **no access** — ask the site owner, or, if a workspace admin connected SharePoint org-wide, a SharePoint admin, to grant it. No approval required. Scope: `Sites.Read.All`.
+
+### List document libraries
+
+`site_drives` — list the document libraries (drives) of a site, using the site id from `sites_search` or `site_by_path`. No approval required. Scope: `Sites.Read.All`.
+
+### Browse files and folders
+
+`drive_items` — list the files and folders in a document library. Start at the root of a drive, or pass a folder id from a previous call to go deeper. Each result includes the item's name, type (file or folder), size, and last-modified time. No approval required. Scope: `Files.Read.All`.
+
+### Read file contents
+
+`item_content` — download a file's content by its drive and item ids (from `drive_items`). No approval required. Scope: `Files.ReadWrite.All`.
+
+### Upload a file
+
+`file_upload` — write a file. It can create a new file in a drive or folder, or replace an existing file's content in place. Text content is passed inline; binary content (e.g. an Excel `.xlsx` workbook) must be written to the run's workspace and referenced by `filePath` — the runtime reads the exact bytes. The file's content type is set from its extension. **Requires your approval** — the upload runs only after you approve it. Scope: `Files.ReadWrite.All`.
+
+### Create a folder
+
+`folder_create` — create one folder in a document library, at the root or inside a folder id from `drive_items`. It returns the new folder's id, which `file_upload` takes as `parentFolderId`. Nested folders are created one level per call. If something with that name already exists there, nothing is created and the agent gets an **already exists** error telling it to look up and reuse the existing folder, so rerunning a routine never makes duplicates like `Logs 1`. **Requires your approval.** Scope: `Files.ReadWrite.All`.
+
+## Summary
+
+| Tool            | Does                                      | Approval     | Scope                 |
+| --------------- | ----------------------------------------- | ------------ | --------------------- |
+| `sites_search`  | Search sites by name                      | Not required | `Sites.Read.All`      |
+| `site_by_path`  | Look up a site by hostname + path         | Not required | `Sites.Read.All`      |
+| `site_drives`   | List a site's document libraries          | Not required | `Sites.Read.All`      |
+| `drive_items`   | Browse files and folders in a drive       | Not required | `Files.Read.All`      |
+| `item_content`  | Read a file's content                     | Not required | `Files.ReadWrite.All` |
+| `file_upload`   | Create or replace a file (text or binary) | **Required** | `Files.ReadWrite.All` |
+| `folder_create` | Create a folder (fails if it exists)      | **Required** | `Files.ReadWrite.All` |
+
+## Security Notes
+
+- **Egress-restricted.** All requests go through Headways' egress gateway, which only reaches `graph.microsoft.com` and your tenant's own SharePoint download host. Nothing else on the internet is reachable.
+- **Your permissions, enforced twice.** SharePoint only returns what your account can see, and the connector never requests more scope than the tools above need.
+- **No path games.** File names and ids are validated before use — a crafted name can't escape its folder or reach another endpoint.
+- **Errors surface as errors.** An expired session or a throttling response comes back as a visible failure, never silently as "no results."
+- **Content types come from the file name.** An upload's content type is inferred from its extension (or you can set it explicitly), so an `.html` or `.svg` file is stored as an active content type — only upload files you intend your tenant to serve.
+
+## Related
+
+- [Connectors concept](/docs/concepts/connectors) — how connections, permissions, and data sync work

@@ -1,0 +1,75 @@
+---
+title: Spacing & Layout
+description: The spacing scale, border radius, elevation, and motion tokens.
+---
+
+All values on this page resolve live from `packages/ui/src/theme.css`, so they are always current.
+
+## Spacing Scale
+
+Headways uses a 4px/8px grid system for consistent spacing across the interface.
+
+<SpacingScale />
+
+| Token              | Usage                              |
+| ------------------ | ---------------------------------- |
+| `--spacing-xs`     | Tight gaps, icon padding           |
+| `--spacing-sm`     | Compact element spacing            |
+| `--spacing-md`     | Standard padding, gaps             |
+| `--spacing-lg`     | Section padding                    |
+| `--spacing-xl`     | Large section gaps                 |
+| `--spacing-2xl`    | Page section spacing               |
+| `--spacing-3xl`    | Major section breaks               |
+| `--spacing-4xl`    | Hero/feature spacing               |
+| `--spacing-topbar` | Fixed topbar height, layout offsets (<TokenValue token="--spacing-topbar" />) |
+
+## Border Radius
+
+<RadiusScale />
+
+| Token           | Usage                         |
+| --------------- | ----------------------------- |
+| `--radius-sm`   | Small elements (tags, badges) |
+| `--radius-md`   | Buttons, inputs               |
+| `--radius-lg`   | Cards, dialogs                |
+| `--radius-xl`   | Large cards, panels           |
+| `--radius-full` | Pills, avatars                |
+| `--radius`      | Default (shadcn compat), currently <TokenValue token="--radius" /> |
+
+## Elevation (Shadows)
+
+Warm-toned shadows for a natural, approachable feel.
+
+<ElevationScale />
+
+| Token         | Usage           |
+| ------------- | --------------- |
+| `--shadow-sm` | Subtle lift     |
+| `--shadow-md` | Cards, popovers |
+| `--shadow-lg` | Modals, dialogs |
+
+<Callout title="Green-tinted shadows">
+  Shadow colors are tinted toward the brand ink instead of pure black, giving a warm, organic feel
+  that complements the green brand color. The exact values render above, straight from the token.
+</Callout>
+
+## Motion
+
+Durations and easing curves, with live demos.
+
+<MotionScale />
+
+| Token               | Usage                                |
+| ------------------- | ------------------------------------ |
+| `--duration-fast`   | Micro-interactions (hover, focus)    |
+| `--duration-normal` | Standard transitions                 |
+| `--duration-slow`   | Page transitions, complex animations |
+| `--ease-default`    | General purpose                      |
+| `--ease-in`         | Elements entering                    |
+| `--ease-out`        | Elements exiting                     |
+| `--ease-bounce`     | Playful interactions                 |
+
+## Related
+
+- [Design Tokens](/design/tokens) for the architecture
+- [Tailwind Classes](/design/tailwind-classes) for the utility mapping

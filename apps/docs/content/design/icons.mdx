@@ -1,0 +1,70 @@
+---
+title: Icons
+description: Icon sizing, stroke, color, and accessibility conventions.
+---
+
+Headways uses [Lucide](https://lucide.dev) (`lucide-react`) as the icon library, imported in `packages/ui`. Icons are line-based, consistent in optical weight, and inherit color from text.
+
+```tsx
+import { Check, ChevronDown, Settings } from 'lucide-react';
+
+<Check size={16} aria-hidden="true" />;
+```
+
+## Sizing
+
+Four standard sizes cover every context. Match the icon to the type size around it; never scale icons arbitrarily.
+
+<IconSizeDemo />
+
+Pass `size` as a number. Do not set width and height via CSS classes; the SVG viewBox stays 24x24 and the attribute keeps strokes crisp.
+
+## Stroke width
+
+Lucide defaults to a 2px stroke, which reads heavy at our sizes. Use `1.5` for 20px and larger, `1.75` at 16px and below where thin strokes start to break up.
+
+```tsx
+<Settings size={20} strokeWidth={1.5} />
+<Check size={14} strokeWidth={1.75} />
+```
+
+## Color
+
+Icons inherit `currentColor`. Set color with the same foreground text tokens you would use for adjacent text, never with literal values.
+
+<IconColorDemo />
+
+```tsx
+// Icon adopts the muted tone of its row
+<span className="text-foreground-muted">
+  <Clock size={14} aria-hidden="true" />
+  Updated 2h ago
+</span>
+```
+
+Status icons use the status text tokens: `text-destructive` for errors, `text-warning-foreground` for cautions, `text-brand-600` for success.
+
+## Accessibility
+
+| Scenario               | Implementation                                  |
+| ---------------------- | ----------------------------------------------- |
+| Decorative icon        | `aria-hidden="true"`                            |
+| Icon-only button       | `aria-label` on the button, icon `aria-hidden`  |
+| Icon conveying status  | Pair with visible text or `sr-only` span        |
+
+```tsx
+<button aria-label="Delete task" className="hover:bg-surface-200 rounded-md p-1.5">
+  <Trash2 size={14} aria-hidden="true" />
+</button>
+```
+
+## Rules
+
+1. **One icon family.** No mixing Lucide with other sets; custom SVGs must match the 24x24 grid and line style.
+2. **Icons support text, they do not replace it.** Navigation and primary actions always pair icons with labels.
+3. **No color-only meaning.** A red icon needs a label or tooltip that says why.
+
+## Related
+
+- [Accessibility](/design/accessibility) for the full a11y checklist
+- [Color Usage](/design/colors) for the foreground token scale

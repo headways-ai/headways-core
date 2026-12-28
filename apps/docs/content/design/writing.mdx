@@ -1,0 +1,84 @@
+---
+title: Writing
+description: Voice, capitalization, terminology, and microcopy patterns for product copy.
+---
+
+Interface copy is part of the design system. The same words appear in buttons, empty states, and docs; this page keeps them consistent.
+
+## Voice
+
+1. **Concrete over abstract.** Name the thing: "Publish this skill to your team" beats "Unlock collaborative potential."
+2. **No empty rhetoric.** If a sentence works without a word, delete the word. Adjectives earn their place.
+3. **Direct, not clipped.** Write like a sharp colleague: confident, plain, never robotic.
+4. **Show, don't tell.** Prefer an example or a number to a claim.
+
+## Capitalization
+
+Sentence case everywhere: buttons, headings, menu items, labels.
+
+| Do                       | Don't                    |
+| ------------------------ | ------------------------ |
+| Publish skill            | Publish Skill            |
+| Connect a data source    | Connect A Data Source    |
+| Settings                 | SETTINGS                 |
+
+Product names and proper nouns keep their capitalization (Headways, Slack, Google Drive). Acronyms stay uppercase (API, SSO).
+
+## One set of terms
+
+Pick one term per concept and use it everywhere: UI, docs, marketing, error messages.
+
+| Use            | Not                              |
+| -------------- | -------------------------------- |
+| skill          | prompt, recipe, template, play   |
+| workspace      | org, account, tenant             |
+| publish        | share, push, release             |
+| diagnostic     | assessment, audit, survey        |
+
+When a new concept needs a name, add it to this table in the same PR that introduces it.
+
+## Buttons and actions
+
+Verb first, object second, two to three words: "Create skill", "Invite teammates", "Run diagnostic". The primary action states what happens; never "OK", "Yes", or "Submit".
+
+```text
+Dialog: Delete this skill?
+Primary: Delete skill        Secondary: Cancel
+```
+
+## Empty states
+
+Three parts: what this space is, why it is empty, and the one action that fills it.
+
+```text
+No skills yet
+Skills you publish will show up here for your whole team.
+[Create your first skill]
+```
+
+## Errors
+
+Say what happened, then how to fix it. Never blame the user, never show raw error codes as the only content.
+
+| Do                                                       | Don't                  |
+| -------------------------------------------------------- | ---------------------- |
+| Couldn't save your changes. Check your connection and try again. | Error 500              |
+| That file is too large. Files can be up to 10 MB.        | Invalid input          |
+
+## Numbers, dates, and units
+
+- Numerals for counts: "3 skills", not "three skills"
+- Relative time under a week: "2h ago", "yesterday"; absolute dates after: "Jun 3, 2026"
+- Abbreviate units without periods: "10 MB", "45s", "2 min"
+
+## Punctuation
+
+- No periods on labels, buttons, or single-sentence helper text
+- Periods on multi-sentence body copy
+- One exclamation point per surface, ideally zero
+- Avoid em dashes; use commas, semicolons, or a second sentence
+
+## Related
+
+- [Accessibility](/design/accessibility) for plain-language requirements
+- [Brand](/design/brand) for the marketing voice

@@ -1,0 +1,26 @@
+{
+  "title": "Design System",
+  "pages": [
+    "---Overview---",
+    "index",
+    "---Foundations---",
+    "tokens",
+    "colors",
+    "theming",
+    "tailwind-classes",
+    "icons",
+    "accessibility",
+    "writing",
+    "brand",
+    "guidelines",
+    "---Data Display---",
+    "charts",
+    "metrics",
+    "---Components---",
+    "components",
+    "---Patterns---",
+    "patterns",
+    "---Agents---",
+    "for-agents"
+  ]
+}

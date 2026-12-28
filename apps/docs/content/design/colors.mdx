@@ -1,0 +1,240 @@
+---
+title: Color Usage
+description: The full semantic color vocabulary, with live swatches that track the active theme.
+---
+
+The token system is a single flat semantic layer. Each semantic token carries its raw `hsl()` value directly; there is no separate primitive scale underneath. All values are CSS custom properties in `packages/ui/src/theme.css`. Light mode defines the full set on `:root`; dark mode redefines the same set under `.dark`. Components only ever reference these semantic tokens, never literal colors.
+
+Every swatch and value on this page is resolved live from the cascade. Flip the theme toggle and watch them change; nothing here is hardcoded.
+
+## Text
+
+Use the foreground scale to create hierarchy in text. Never rely on color alone to convey meaning; pair color changes with weight or position.
+
+<ColorTokenTable
+  rows={[
+    {
+      token: '--foreground-default',
+      utility: 'text-foreground',
+      usage: 'Primary body text, headings',
+    },
+    {
+      token: '--foreground-light',
+      utility: 'text-foreground-light',
+      usage: 'Secondary body text, descriptions',
+    },
+    {
+      token: '--foreground-lighter',
+      utility: 'text-foreground-lighter',
+      usage: 'Nav links, placeholders, metadata',
+    },
+    {
+      token: '--foreground-muted',
+      utility: 'text-foreground-muted',
+      usage: 'Captions, section labels, timestamps',
+    },
+    {
+      token: '--foreground-contrast',
+      utility: 'text-foreground-contrast',
+      usage: 'Text on colored backgrounds (brand, destructive)',
+    },
+  ]}
+/>
+
+## Backgrounds
+
+A layered surface scale creates depth. `--background-default` is the outermost canvas; higher-numbered surfaces sit progressively on top. Keep visual elevation aligned with semantic importance.
+
+<ColorTokenTable
+  rows={[
+    { token: '--background-default', utility: 'bg-background', usage: 'App canvas' },
+    {
+      token: '--background-surface-75',
+      utility: 'bg-surface-75',
+      usage: 'Cards on the canvas (pure white in light mode)',
+    },
+    { token: '--background-surface-100', utility: 'bg-surface-100', usage: 'First-level surface' },
+    {
+      token: '--background-surface-200',
+      utility: 'bg-surface-200',
+      usage: 'Hover states, nested surfaces',
+    },
+    {
+      token: '--background-surface-300',
+      utility: 'bg-surface-300',
+      usage: 'Secondary buttons, active states',
+    },
+    {
+      token: '--background-surface-400',
+      utility: 'bg-surface-400',
+      usage: 'Highest elevation surface',
+    },
+    { token: '--background-muted', utility: 'bg-muted', usage: 'Subtle fills, skeletons' },
+    {
+      token: '--skeleton-highlight',
+      utility: '—',
+      usage: 'Shimmer sweep highlight on loading skeletons',
+    },
+    { token: '--background-dash-sidebar', utility: 'bg-dash-sidebar', usage: 'App sidebar chrome' },
+    {
+      token: '--background-dash-canvas',
+      utility: 'bg-dash-canvas',
+      usage: 'Dashboard content canvas',
+    },
+  ]}
+/>
+
+### Overlay and selection
+
+Overlay tokens style floating layers (menus, popovers). Cards, dialogs, and drawers share the elevated `--card` surface (see Surfaces). Selection covers chosen rows and list items.
+
+<ColorTokenTable
+  rows={[
+    { token: '--background-overlay', utility: 'bg-overlay', usage: 'Popovers, dropdown menus' },
+    {
+      token: '--background-overlay-hover',
+      utility: 'bg-overlay-hover',
+      usage: 'Hovered items inside overlays',
+    },
+    {
+      token: '--background-selection',
+      utility: 'bg-selection',
+      usage: 'Selected rows, active list items',
+    },
+  ]}
+/>
+
+### Inset controls
+
+The inset family uses alpha overlays so it darkens whatever chrome it sits on. Use it for controls embedded in tinted surfaces (sidebar search, segmented controls).
+
+<ColorTokenTable
+  rows={[
+    { token: '--background-inset', usage: 'Resting inset control fill' },
+    { token: '--background-inset-hover', usage: 'Hovered inset control fill' },
+    { token: '--border-inset', usage: 'Inset control border' },
+  ]}
+/>
+
+## Borders
+
+<ColorTokenTable
+  rows={[
+    { token: '--border-default', utility: 'border-border', usage: 'Standard borders, dividers' },
+    { token: '--border-muted', utility: 'border-border-muted', usage: 'Subtle separators' },
+    { token: '--border-strong', utility: 'border-border-strong', usage: 'Emphasized borders' },
+    {
+      token: '--border-stronger',
+      utility: 'border-border-stronger',
+      usage: 'Strongest border emphasis',
+    },
+    {
+      token: '--border-control',
+      utility: 'border-border-control',
+      usage: 'Input and control boundaries',
+    },
+    { token: '--border-control-hover', usage: 'Hovered control boundaries' },
+    { token: '--border-control-focus', usage: 'Focused control boundaries (3:1 on both surfaces)' },
+    { token: '--border-button', utility: 'border-border-button', usage: 'Button outlines' },
+  ]}
+/>
+
+## Brand
+
+The brand green is the signature accent: `--brand-default` anchors on hue 92 in light mode and on the Headways lime (hue 88) in dark mode. Contrast is handled inside the scale by tier, so pick the tier that matches the text size.
+
+<ColorTokenTable
+  rows={[
+    {
+      token: '--brand-default',
+      utility: 'bg-brand / text-brand',
+      usage: 'Fills, accents, large text (3:1 tier)',
+    },
+    { token: '--brand-link', utility: 'text-brand-link', usage: 'Body links (7.5:1 tier)' },
+    { token: '--brand-200', utility: 'bg-brand-200', usage: 'Pale pill backgrounds' },
+    { token: '--brand-300', utility: 'bg-brand-300', usage: 'Hover tints' },
+    { token: '--brand-400', utility: 'bg-brand-400', usage: 'Decorative only' },
+    {
+      token: '--brand-500',
+      utility: 'text-brand-500',
+      usage: 'Focus rings, icons, charts (non-text 3:1 tier)',
+    },
+    { token: '--brand-600', utility: 'text-brand-600', usage: 'Body-size brand text (4.5:1 tier)' },
+  ]}
+/>
+
+<Callout title="Never set body copy in brand-default">
+  `--brand-default` only clears the 3:1 large-text threshold. All body-size brand text uses
+  `--brand-600`; focus rings and small UI shapes use `--brand-500`.
+</Callout>
+
+## Status
+
+Destructive, warning, and info each ship a scale plus a foreground token for inline status text. Success text reuses the brand family.
+
+<ColorTokenTable
+  rows={[
+    {
+      token: '--destructive-default',
+      utility: 'bg-destructive / text-destructive',
+      usage: 'Errors, destructive actions',
+    },
+    { token: '--destructive-200', utility: 'bg-destructive-200', usage: 'Error surface tint' },
+    {
+      token: '--destructive-300',
+      utility: 'bg-destructive-300',
+      usage: 'Error surface tint (stronger)',
+    },
+    { token: '--warning-default', utility: 'bg-warning', usage: 'Caution fills, badges' },
+    {
+      token: '--warning-foreground',
+      utility: 'text-warning-foreground',
+      usage: 'Inline warning text (4.5:1)',
+    },
+    { token: '--info-default', utility: 'bg-info', usage: 'Informational fills' },
+    { token: '--info-foreground', utility: 'text-info-foreground', usage: 'Inline info text' },
+    { token: '--success-foreground', usage: 'Inline success text (points at brand-600)' },
+  ]}
+/>
+
+## Charts
+
+The chart palette gives data visualizations a stable, theme-aware sequence. Each slot redefines its value per theme (deeper, 3:1-safe hues on the paper canvas; brighter hues in dark mode), so charts stay legible without per-chart overrides. Use them in order, starting at `--chart-1`.
+
+<ColorTokenTable
+  rows={[
+    { token: '--chart-1', usage: 'Primary series (brand-keyed)' },
+    { token: '--chart-2', usage: 'Second series' },
+    { token: '--chart-3', usage: 'Third series' },
+    { token: '--chart-4', usage: 'Fourth series' },
+    { token: '--chart-5', usage: 'Fifth series' },
+    { token: '--chart-6', usage: 'Sixth series' },
+  ]}
+/>
+
+## Fixed palettes
+
+Log colors are mode-invariant: the same value renders in light and dark. They exist as tokens so components stay free of hardcoded colors. Categorical badge hues now derive from the chart palette (`--chart-1`…`--chart-5`); only the badge neutrals and the two surfaces consumed outside the badge component remain as fixed `--badge-*` tokens.
+
+<ColorTokenTable
+  rows={[
+    { token: '--badge-blue', usage: 'Skill-card checkbox border/text (dark)' },
+    { token: '--badge-violet', usage: 'Suggestion-agent background' },
+    { token: '--badge-ink', usage: 'Badge text on light fills' },
+    { token: '--log-ok', usage: 'Log status: ok' },
+    { token: '--log-warning', usage: 'Log status: warning' },
+    { token: '--log-error', usage: 'Log status: error' },
+  ]}
+/>
+
+## Rules
+
+1. **Semantic only.** Components reference semantic tokens, never a literal color or a private value.
+2. **No literal colors in components.** `scripts/audit-tokens.mjs` gates CI on hardcoded hex and rgb values.
+3. **Theme-proof by construction.** If a color is expressed as a token, light and dark both work for free.
+
+## Related
+
+- [Design Tokens](/design/tokens) for the flat token architecture
+- [Tailwind Classes](/design/tailwind-classes) for the full utility mapping
+- [Theming](/design/theming) for how the theme switch works

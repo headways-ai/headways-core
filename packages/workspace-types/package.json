@@ -2,6 +2,7 @@
   "name": "@headways/workspace-types",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./source-transform": "./src/source-transform.ts",

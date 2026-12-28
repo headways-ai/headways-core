@@ -6,11 +6,12 @@ import { posix, resolve } from 'node:path';
 
 const rootFiles = new Set(
   `.dockerignore .gitignore .helmignore .prettierignore .prettierrc
-  .terraformignore .vscode/settings.json CODE_OF_CONDUCT.md CONTRIBUTING.md DESIGN.md
-  GLOSSARY.md GOVERNANCE.md SECURITY.md SUPPORT.md TRADEMARKS.md package.json
+  .terraformignore .vscode/settings.json AGENTS.md CODE_OF_CONDUCT.md CONTRIBUTING.md
+  CONVENTIONS.md DESIGN.md GLOSSARY.md GOVERNANCE.md LICENSE LICENSE-MIT NOTICE README.md
+  SECURITY.md SUPPORT.md THIRD_PARTY_NOTICES.md TRADEMARKS.md package.json
   pnpm-lock.yaml pnpm-workspace.yaml turbo.json`.split(/\s+/),
 );
-const rootDirs = new Set(['contracts', 'deploy', 'packages', 'scripts', 'tests']);
+const rootDirs = new Set(['config', 'contracts', 'deploy', 'docs', 'packages', 'scripts', 'tests']);
 const generated = new Set(
   `.git .cache .next .pnpm-store .react-router .turbo build coverage dist
   node_modules out storybook-static target`.split(/\s+/),
@@ -22,7 +23,9 @@ const dependencySections = [
   'optionalDependencies',
   'peerDependencies',
 ];
-const workspaceManifest = /^packages\/[^/]+\/package\.json$/;
+const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs)\/package\.json$/;
+const workspacePatterns = new Set(['packages/*', 'apps/docs']);
+const appPrefixes = ['apps/docs/'];
 const restrictedName =
   /^(?:\.env(?:\.|$)|\.npmrc$|\.yarnrc(?:\.|$)|\.pnpmfile\.|\.netrc$|\.pypirc$|\.git-credentials$|\.gitmodules$|\.htpasswd$|(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.|$)|authorized_keys$|values.*prod.*\.ya?ml$|(?:credentials|service[-_]?account|secrets?).*\.(?:json|ya?ml|toml|ini|conf|txt)$)|kubeconfig|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate(?:\..*)?|tfplan|tfvars(?:\.json)?|sqlite3?|db|sql|dump|bak|mdb|env)$/i;
 const registryKey = /registry(?:url|server|host)?$|registries$/i;
@@ -106,7 +109,14 @@ function inspect(root, parseYaml) {
       throw error;
     }
     if (restrictedPath(path)) add('RESTRICTED_PATH', path);
-    else if (!(rootFiles.has(path) || (path.includes('/') && rootDirs.has(path.split('/')[0])))) {
+    else if (
+      !(
+        rootFiles.has(path) ||
+        (path.includes('/') &&
+          (rootDirs.has(path.split('/')[0]) ||
+            appPrefixes.some((prefix) => path.startsWith(prefix))))
+      )
+    ) {
       add('PATH_OUT_OF_SEED_SCOPE', path);
     }
     if (stat.isSymbolicLink()) add('SYMLINK_NOT_ALLOWED', path);
@@ -144,8 +154,10 @@ function inspect(root, parseYaml) {
     registries(path, workspace);
     if (
       !Array.isArray(workspace.packages) ||
-      workspace.packages.length !== 1 ||
-      workspace.packages[0] !== 'packages/*'
+      workspace.packages.length === 0 ||
+      new Set(workspace.packages).size !== workspace.packages.length ||
+      !workspace.packages.includes('packages/*') ||
+      !workspace.packages.every((entry) => workspacePatterns.has(entry))
     ) {
       add('WORKSPACE_PATTERN_OUT_OF_SCOPE', path);
     }

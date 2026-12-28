@@ -6,9 +6,9 @@ export interface FrontmatterSplit {
 }
 
 /**
- * Split a leading `---`-delimited YAML frontmatter block (the wiki page
- * convention — see wiki/scripts/validate-frontmatter.mjs) off markdown
- * content, so it can be shown as metadata instead of rendered inline.
+ * Split a leading `---`-delimited YAML frontmatter block (the knowledge-base
+ * page convention) off markdown content, so it can be shown as metadata
+ * instead of rendered inline.
  *
  * Only a valid mapping is removed. Broken YAML, a non-mapping document, or an
  * unclosed delimiter leaves the content untouched — link-looking text in

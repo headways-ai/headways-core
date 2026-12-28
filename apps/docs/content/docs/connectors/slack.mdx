@@ -1,0 +1,52 @@
+---
+title: Slack
+description: Connect Slack so agents can read the channels you belong to and post messages with approval, and install the organization Slack app for messaging.
+---
+
+Slack has two connections:
+
+- **Personal connection:** acts as the member. It gives agents tools to read channels the member belongs to and post messages.
+- **Organization Slack app:** a bot installed in the organization's Slack workspace for messaging. It is not an agent tool.
+
+## Before You Start
+
+- A Slack account. An organization admin must enable Slack in **Settings → Connectors**.
+- For the organization Slack app, an organization admin installs the Headways app under **Settings → Messaging**. The Slack workspace may require its own admin to approve the app.
+
+## Personal Connection
+
+Connect Slack from your personal settings. The personal connection requests scopes for reading channels the member belongs to and posting messages.
+
+| Tool                    | Does                                                  | Approval     |
+| ----------------------- | ----------------------------------------------------- | ------------ |
+| `conversations_history` | Read recent messages from a channel the account is in | Not required |
+| `users_conversations`   | List the channels the account is a member of          | Not required |
+| `post_message`          | Post a message to a Slack channel                     | Required     |
+
+The personal connection reads only channels the connected account can access.
+
+## Organization Slack App
+
+The organization Slack app is a shared bot installation. It can:
+
+- read the conversation around a mention and answer direct messages;
+- post routine results and notifications in bound channels;
+- let members start or answer routine work through Slack.
+
+It does not process unmentioned channel messages. An organization admin binds a Slack channel to a published routine under **Settings → Messaging**. A job routine's result thread is a messaging surface: replies in that thread, including replies that mention the bot, do not steer the job.
+
+The organization bot is a messaging installation. It does not add agent tools to a run.
+
+## Security Notes
+
+- **Restricted egress.** Requests go through the egress gateway to Slack's API hosts and only the Slack API paths the connector uses.
+- **Credentials stay out of the run.** Slack tokens are injected at the egress boundary; agents do not receive them.
+- **Writes are gated.** `post_message` requires approval unless the routine's execution mode allows the write.
+- **Safe messaging posts.** Posts from the messaging path disable link unfurling and channel-name matching, so message text cannot notify `@channel` or similar groups.
+- **Limited visibility.** The personal connection sees only channels the connected member belongs to. The organization bot handles mentions and direct messages and does not process unmentioned channel messages.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, tools, and approvals
+- [Routines](/docs/concepts/routines) — routines can post to and start from Slack
+- [Workstreams](/docs/concepts/workstreams) — where routine and agent work lives

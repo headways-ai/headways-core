@@ -20,11 +20,11 @@ The shared TypeScript types for the UI extension manifest and private
 composition manifest are in
 `packages/workspace-types/src/extensions/v1.ts`.
 
-The interface notes are in
-[`wiki/pages/engineering/open-source-platform/contracts/composition-proof.md`](../../../wiki/pages/engineering/open-source-platform/contracts/composition-proof.md).
+The composition proof interface is defined by
+[`composition-proof.v1.schema.json`](./composition-proof.v1.schema.json).
 
-The remote identity adapter contract and compatibility notes are in
-[`wiki/pages/engineering/open-source-platform/contracts/identity-adapter.md`](../../../wiki/pages/engineering/open-source-platform/contracts/identity-adapter.md).
+The remote identity adapter contract is defined by
+[`identity-adapter.v1.schema.json`](./identity-adapter.v1.schema.json).
 
 The normative funding adapter notes are in
 [`funding-adapter.md`](./funding-adapter.md).

@@ -1,0 +1,137 @@
+---
+title: Design Tokens
+description: The flat semantic token system that powers the Headways visual language.
+---
+
+Headways uses a single flat layer of **semantic tokens**: each token is named by role and holds its raw `hsl()` value directly. There is no primitive scale underneath. This keeps the vocabulary small and makes theming a matter of redefining the same names per mode.
+
+All tokens are defined as CSS custom properties in `packages/ui/src/theme.css`. The marketing site extends these with an editorial palette in `apps/site/src/app/globals.css`. An agent-readable summary lives at [`DESIGN.md`](/design/for-agents) in the repo root.
+
+Every swatch and value below is resolved live from the active theme; flip the toggle and the tables update. The docs cannot drift from `theme.css` because they read from it.
+
+## Architecture
+
+Tokens are organized by role: backgrounds, foregrounds, borders, brand, status, and charts. Each role's tokens carry raw values, defined once on `:root` for light mode and redefined under `.dark` for dark mode.
+
+```
+Semantic Token            Role          Tailwind utility (@theme)
+────────────────────────  ────────────  ─────────────────────────
+--background-surface-100  Card surface  bg-surface-100
+--foreground-default      Body text     text-foreground
+--brand-default           Primary       bg-brand / text-brand
+```
+
+Light values live on `:root` (warm hue-38 neutrals anchored on the paper canvas); dark values redefine the same names under `.dark` (anchored on the Headways lime). Each app's `@theme inline` block maps a `--color-*` name to a semantic token, and Tailwind v4 generates the utilities from that. See [Theming](/design/theming) for the full mechanics.
+
+## Brand colors
+
+The brand is a signature green, tuned per theme: light mode anchors on hue 92 (deep, 3:1-safe on paper), dark mode on the Headways lime at hue 88 (full brightness). Contrast is solved by tier inside the scale.
+
+<ColorTokenTable
+  rows={[
+    { token: '--brand-default', usage: 'Fills, accents, large text' },
+    { token: '--brand-link', usage: 'Body links' },
+    { token: '--brand-200', usage: 'Pale pill backgrounds' },
+    { token: '--brand-300', usage: 'Hover tints' },
+    { token: '--brand-400', usage: 'Decorative only' },
+    { token: '--brand-500', usage: 'Focus rings, icons, charts' },
+    { token: '--brand-600', usage: 'Body-size brand text' },
+  ]}
+/>
+
+## Semantic tokens
+
+Meaning-based names that adapt between themes automatically. The full vocabulary with usage guidance lives on [Color Usage](/design/colors); the core families:
+
+### Foreground
+
+<ColorTokenTable
+  rows={[
+    { token: '--foreground-default', usage: 'Primary text' },
+    { token: '--foreground-light', usage: 'Secondary text' },
+    { token: '--foreground-lighter', usage: 'Tertiary text, metadata' },
+    { token: '--foreground-muted', usage: 'Captions, placeholders' },
+    { token: '--foreground-contrast', usage: 'Text on colored fills' },
+  ]}
+/>
+
+### Background
+
+<ColorTokenTable
+  rows={[
+    { token: '--background-default', usage: 'App canvas' },
+    { token: '--background-surface-75', usage: 'Cards on the canvas' },
+    { token: '--background-surface-100', usage: 'First-level surface' },
+    { token: '--background-surface-300', usage: 'Elevated surfaces' },
+    { token: '--background-muted', usage: 'Subtle backgrounds' },
+  ]}
+/>
+
+### Border
+
+<ColorTokenTable
+  rows={[
+    { token: '--border-default', usage: 'Standard borders' },
+    { token: '--border-muted', usage: 'Subtle borders' },
+    { token: '--border-strong', usage: 'Emphasized borders' },
+    { token: '--border-control', usage: 'Input boundaries' },
+  ]}
+/>
+
+## Status colors
+
+Destructive, warning, and info ship full scales; success text reuses the brand family. See [Color Usage](/design/colors#status) for the complete set.
+
+<ColorTokenTable
+  rows={[
+    { token: '--destructive-default', usage: 'Errors, destructive actions' },
+    { token: '--warning-default', usage: 'Cautions, attention states' },
+    { token: '--info-default', usage: 'Informational states' },
+    { token: '--success-foreground', usage: 'Inline success text' },
+  ]}
+/>
+
+## Chart colors
+
+A six-slot palette for data visualizations, redefined per theme so series stay legible on both the paper canvas and the dark surface. See [Color Usage](/design/colors#charts) for usage notes.
+
+<ColorTokenTable
+  rows={[
+    { token: '--chart-1', usage: 'Primary series' },
+    { token: '--chart-2', usage: 'Second series' },
+    { token: '--chart-3', usage: 'Third series' },
+    { token: '--chart-4', usage: 'Fourth series' },
+    { token: '--chart-5', usage: 'Fifth series' },
+    { token: '--chart-6', usage: 'Sixth series' },
+  ]}
+/>
+
+## Editorial palette
+
+The marketing site defines an additional set of named colors for the editorial aesthetic, registered as Tailwind utilities via `@theme inline` in `apps/site/src/app/globals.css`. They are scoped to the site and not loaded here, so this table documents names only; the source file is canonical.
+
+| Token                 | Usage                     |
+| --------------------- | ------------------------- |
+| `--color-ink`         | Headlines, primary text   |
+| `--color-ink-soft`    | Body text, secondary copy |
+| `--color-ink-muted`   | Captions, metadata        |
+| `--color-cream`       | Card surfaces             |
+| `--color-page`        | Page background           |
+| `--color-rule`        | Borders, dividers         |
+| `--color-rule-strong` | Emphasized borders        |
+| `--color-accent`      | Links, active states      |
+| `--color-accent-tint` | Hover backgrounds         |
+| `--color-signal`      | Primary CTA text, badges  |
+
+<Callout title="Two color systems">
+  The editorial palette (`--color-ink`, `--color-signal`, etc.) is used on the marketing site. The
+  semantic tokens (`--foreground-default`, `--brand-default`, etc.) are used in the web app and
+  docs. Both reference the same underlying brand colors.
+</Callout>
+
+## Related
+
+- [Color Usage](/design/colors) for the full semantic vocabulary
+- [Spacing & Layout](/design/tokens/spacing) for radius, spacing, elevation, motion
+- [Typography](/design/tokens/typography) for the type system
+- [Theming](/design/theming) for how the tokens switch between modes

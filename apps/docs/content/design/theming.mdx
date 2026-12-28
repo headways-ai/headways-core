@@ -1,0 +1,97 @@
+---
+title: Theming
+description: How one flat layer of semantic tokens powers light and dark themes from a single vocabulary.
+---
+
+Headways is light by default with a full dark theme. The token architecture is a single flat layer of semantic CSS custom properties, each holding a raw `hsl()` value. Light values are defined on `:root`; dark values redefine the same token names under `.dark` and `[data-theme='dark']`. Tailwind utilities reference the semantic layer, so components never change between themes.
+
+## The theme provider
+
+A custom `ThemeProvider` in `@repo/ui` owns the switch. It persists the choice to `localStorage` under `headways-theme`, follows the OS preference in system mode, syncs across tabs, and sets `data-theme` plus the `.dark` class on `<html>`. An inline boot script runs before hydration so there is no flash of the wrong theme.
+
+```tsx
+// Root layout
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <script dangerouslySetInnerHTML={{ __html: getThemeBootScript() }} />
+  </head>
+  <body className="bg-background font-sans antialiased">
+    <ThemeProvider>{children}</ThemeProvider>
+  </body>
+</html>
+```
+
+## One flat semantic layer
+
+There is no primitive scale underneath the tokens. Every token is named by intent and carries its raw value directly. `--background-surface-100` means "the first-level card surface" regardless of what color that resolves to. Light mode defines the values on `:root`; dark mode redefines the same names under `.dark`.
+
+```css
+/* Light values on :root */
+:root {
+  --background-default: hsl(38deg 18% 93.5%); /* warm paper */
+  --background-surface-100: hsl(38deg 10% 98%);
+  --brand-default: hsl(92deg 100% 32%);
+}
+
+/* Dark redefines the same token names */
+.dark,
+[data-theme='dark'] {
+  --background-default: hsl(0deg 0% 7.1%);
+  --background-surface-100: hsl(0deg 0% 12.2%);
+  --brand-default: hsl(88deg 95% 71%); /* lime anchor */
+}
+```
+
+Because the value lives on the semantic token itself, switching themes is just swapping which block of values is active. Component code never sees a raw color.
+
+Watch it work: <TokenChip token="--background-default" /> resolves to <TokenValue token="--background-default" /> in the theme you are reading this in.
+
+## The Tailwind bridge
+
+The `@theme inline` block in each app's `globals.css` maps a `--color-*` name to a semantic token, and Tailwind v4 generates the utilities from that name.
+
+```css
+@theme inline {
+  /* bg-background, text-background, border-background */
+  --color-background: var(--background);
+
+  /* bg-surface-100, text-surface-100, border-surface-100 */
+  --color-surface-100: var(--background-surface-100);
+
+  /* bg-brand, text-brand, border-brand */
+  --color-brand: var(--brand-default);
+}
+```
+
+Because the mapping is indirect (utility to CSS var to CSS var), the entire theme swaps at runtime without touching a single class name in JSX.
+
+## The dark variant
+
+Utilities prefixed with `dark:` must follow the provider's class, not the OS media query, so each app registers a custom variant:
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
+Use `dark:` sparingly. If you find yourself writing `dark:` overrides for color, the right fix is usually a semantic token that already encodes both values.
+
+## Adding a token
+
+<Steps>
+  <Step>
+    Define the value in `packages/ui/src/theme.css`, once under `:root` (light) and once under
+    `.dark` (dark).
+  </Step>
+  <Step>Expose it in the app's `@theme inline` block as a `--color-*` mapping.</Step>
+  <Step>Use the generated utility in JSX. Never inline the raw value.</Step>
+</Steps>
+
+<Callout title="Discipline matters">
+  Theming only works automatically if every color in every component flows through a semantic token.
+  `scripts/audit-tokens.mjs` enforces this in CI; a hardcoded hex fails the build.
+</Callout>
+
+## Related
+
+- [Color Usage](/design/colors) for the semantic vocabulary
+- [Tailwind Classes](/design/tailwind-classes) for the full utility mapping
