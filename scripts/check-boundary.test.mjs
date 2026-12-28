@@ -505,3 +505,58 @@ test('rejects private nested deployment registry settings and malformed deployme
   ]);
   assert.deepEqual(pathsFor(report, 'INVALID_CONFIG'), ['deploy/examples/broken.yaml']);
 });
+
+test('accepts only the reviewed pgcat.enabled:false umbrella default and rejects nested values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\npgcat:\n  enabled: false\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\npgcat:\n  enabled: true\n',
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    [
+      'deploymentMode: self_hosted',
+      'pgcat:',
+      '  enabled: false',
+      '  networkPolicy:',
+      '    ingressPeers:',
+      '      - ipBlock:',
+      '          cidr: 203.0.113.0/24',
+      '',
+    ].join('\n'),
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+});
+
+test('exempts only exact reviewed template paths and still requires template content', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/secret-config.yaml',
+    'apiVersion: v1\nkind: Secret\ndata:\n  pgcat.toml: "{{ .Values.pgcat.port }}"\n',
+  );
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml',
+    '{{- if .Values.serviceAccount.create }}\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: x\n{{- end }}\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/secret-config.yaml',
+    'apiVersion: v1\nkind: Secret\ndata:\n  password: literal-not-a-template\n',
+  );
+  assertRejected(root, ['RESTRICTED_PATH']);
+});

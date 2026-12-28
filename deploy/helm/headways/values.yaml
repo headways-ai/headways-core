@@ -1,1 +1,5 @@
 deploymentMode: self_hosted
+
+# PgCat is an opt-in subchart; the default umbrella render is unchanged.
+pgcat:
+  enabled: false

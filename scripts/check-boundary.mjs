@@ -32,12 +32,28 @@ const registryKey = /registry(?:url|server|host)?$|registries$/i;
 const privateScope = /^@headways-[a-z0-9-]+\//i;
 const packageSpecifier = /^(@[^/@]+\/[^/@]+|[^/@]+)(?:@(.+))?$/;
 const helmValues = 'deploy/helm/headways/values.yaml';
+const reviewedTemplateKinds = new Map([
+  ['deploy/helm/headways/charts/pgcat/templates/secret-config.yaml', 'Secret'],
+  ['deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml', 'ServiceAccount'],
+]);
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function restrictedPath(path) {
+function reviewedTemplate(path, root) {
+  const kind = reviewedTemplateKinds.get(path);
+  if (kind === undefined) return false;
+  try {
+    const content = readFileSync(resolve(root, path), 'utf8');
+    return content.includes('{{') && new RegExp(`^kind:\\s*${kind}\\s*$`, 'm').test(content);
+  } catch {
+    return false;
+  }
+}
+
+function restrictedPath(path, root) {
+  if (reviewedTemplate(path, root)) return false;
   return (
     path.split('/').includes('.terraform') ||
     restrictedName.test(posix.basename(path)) ||
@@ -68,7 +84,7 @@ function repositoryPaths(root) {
   function walk(dir = '') {
     for (const entry of readdirSync(resolve(root, dir), { withFileTypes: true })) {
       const path = dir ? `${dir}/${entry.name}` : entry.name;
-      if (restrictedPath(path)) paths.add(path);
+      if (restrictedPath(path, root)) paths.add(path);
       else if (generated.has(entry.name) || entry.name === '.DS_Store') continue;
       else if (entry.isDirectory()) walk(path);
       else if (!fromGit) paths.add(path);
@@ -108,7 +124,7 @@ function inspect(root, parseYaml) {
       if (error.code === 'ENOENT') continue;
       throw error;
     }
-    if (restrictedPath(path)) add('RESTRICTED_PATH', path);
+    if (restrictedPath(path, root)) add('RESTRICTED_PATH', path);
     else if (
       !(
         rootFiles.has(path) ||
@@ -299,7 +315,14 @@ function inspect(root, parseYaml) {
     )
       continue;
     const document = config(path, false);
-    if (path === helmValues && isObject(document)) settings(path, document, ['deploymentMode']);
+    if (path === helmValues && isObject(document)) {
+      settings(path, document, ['deploymentMode', 'pgcat']);
+      if (document.pgcat !== undefined) {
+        const pgcat = document.pgcat;
+        if (!isObject(pgcat) || Object.keys(pgcat).length !== 1 || pgcat.enabled !== false)
+          add('RESTRICTED_SETTING', path);
+      }
+    }
     registries(path, document);
   }
   return {

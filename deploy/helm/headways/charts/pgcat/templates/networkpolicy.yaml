@@ -1,0 +1,42 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $ingressPeers := .Values.networkPolicy.ingressPeers | default (list) }}
+{{- include "pgcat.validateNetworkPolicyPeers" $ingressPeers }}
+{{- $metricsPeers := list }}
+{{- if .Values.pgcat.enablePrometheusExporter }}
+{{- $metricsPeers = .Values.networkPolicy.metricsIngressPeers | default (list) }}
+{{- include "pgcat.validateNetworkPolicyPeers" $metricsPeers }}
+{{- end }}
+# PgCat ingress boundary. All sources are operator-supplied NetworkPolicy peers.
+# With the default empty lists, ingress is denied for the PgCat and metrics ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pgcat.fullname" . }}-ingress
+  labels:
+{{ include "pgcat.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+{{ include "pgcat.selectorLabels" . | indent 6 }}
+  policyTypes:
+    - Ingress
+  {{- if or $ingressPeers $metricsPeers }}
+  ingress:
+    {{- if $ingressPeers }}
+    - from:
+{{ toYaml $ingressPeers | indent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.pgcat.port }}
+    {{- end }}
+    {{- if $metricsPeers }}
+    - from:
+{{ toYaml $metricsPeers | indent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.pgcat.prometheusExporterPort | default 9930 }}
+    {{- end }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
