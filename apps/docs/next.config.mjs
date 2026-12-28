@@ -5,6 +5,7 @@ const config = {
   reactStrictMode: true,
   output: 'standalone',
   outputFileTracingRoot: process.cwd().replace(/\/apps\/docs$/, ''),
+  images: { unoptimized: true },
   transpilePackages: ['@repo/ui'],
   logging: {
     incomingRequests: false,
