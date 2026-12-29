@@ -7,3 +7,9 @@ pgcat:
 # Ingest is an opt-in subchart; the default umbrella render is unchanged.
 ingest:
   enabled: false
+
+api:
+  enabled: false
+
+web:
+  enabled: false

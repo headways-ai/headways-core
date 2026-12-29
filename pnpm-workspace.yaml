@@ -1,7 +1,10 @@
 packages:
   - 'packages/*'
+  - 'apps/api'
   - 'apps/docs'
   - 'apps/ingest'
+  - 'apps/web'
+  - 'apps/worker'
 
 # picomatch has no patched release (4.0.7 is both latest and vulnerable); both
 # affected paths match repo-controlled patterns at build time, not request input.

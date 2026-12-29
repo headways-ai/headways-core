@@ -1,0 +1,32 @@
+{
+  "name": "@headways/worker",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm --filter @headways/db db:generate && tsup",
+    "test": "vitest run --passWithNoTests",
+    "test:acceptance": "node ../../tests/acceptance/core-webhook-outbox-runner.mjs --opt-in",
+    "test:artifact": "node ../../tests/acceptance/core-worker-artifact-runner.mjs --opt-in",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@headways/db": "workspace:*",
+    "@headways/webhook-emitter": "workspace:*"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@types/node": "^25.9.2",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.1"
+  }
+}

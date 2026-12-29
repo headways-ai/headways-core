@@ -264,6 +264,26 @@ describe('bounded open broker protocol slice', () => {
     expect(fallback.requests).toHaveLength(0);
   });
 
+  it('classifies the run budget marker on HTTP 403 and stops without a fallback request', async () => {
+    const broker = await startBroker((_req, res) => {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          type: 'error',
+          error: {
+            type: 'permission_error',
+            code: 'budget_exceeded',
+            message: 'HEADWAYS_RUN_BUDGET_EXCEEDED: run spending ceiling reached',
+          },
+        }),
+      );
+    });
+    await expect(
+      runBrokerTurn({ credential: credential(broker.baseUrl), prompt: 'hello' }),
+    ).rejects.toMatchObject({ code: 'BROKER_BUDGET_EXCEEDED', status: 403 });
+    expect(broker.requests).toHaveLength(1);
+  });
+
   it('advertises only caller-provided tools and refuses tool use without executing anything', async () => {
     const broker = await startBroker((_req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -295,7 +315,7 @@ describe('bounded open broker protocol slice', () => {
     expect(result.usage).toEqual({ input_tokens: 5, output_tokens: 3 });
   });
 
-  it('refuses an unadvertised tool and accepts only a deny from the injected executor', async () => {
+  it('refuses an unadvertised tool and validates the injected executor decision', async () => {
     const broker = await startBroker((_req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.end(sse(toolTurn('Write')));
@@ -336,10 +356,71 @@ describe('bounded open broker protocol slice', () => {
         credential: credential(broker.baseUrl),
         prompt: 'hello',
         tools: [{ ...bashTool, name: 'Write' }],
-        // The protocol slice must never execute a local tool.
+        // An allow decision must carry its explicit text result.
         executeTool: (() => ({ behavior: 'allow' })) as never,
       }),
     ).rejects.toMatchObject({ code: 'BROKER_TOOL_EXECUTION_UNSUPPORTED' });
+  });
+
+  it('relays an explicitly allowed tool result without inventing content', async () => {
+    const broker = await startBroker((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(sse(toolTurn('list_routines')));
+    });
+    const result = await runBrokerTurn({
+      credential: credential(broker.baseUrl),
+      prompt: 'hello',
+      tools: [{ ...bashTool, name: 'list_routines' }],
+      executeTool: () => ({ behavior: 'allow', content: '- A — id=r1', isError: false }),
+    });
+    expect(result.stopReason).toBe('tool_use');
+    expect(result.toolRefusals).toEqual([]);
+    expect(result.toolOutcomes).toEqual([
+      {
+        id: 'toolu_1',
+        name: 'list_routines',
+        behavior: 'allow',
+        content: '- A — id=r1',
+        isError: false,
+      },
+    ]);
+  });
+
+  it('executes no tool callback until the broker stream is complete and valid', async () => {
+    const cases: Array<{ events: Array<Record<string, unknown>>; code: string }> = [
+      { events: toolTurn('Bash').slice(0, 4), code: 'BROKER_STREAM_INCOMPLETE' },
+      {
+        events: [
+          ...toolTurn('Bash').slice(0, 5),
+          { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+          { type: 'content_block_stop', index: 1 },
+          { type: 'message_stop' },
+        ],
+        code: 'BROKER_SSE_ORDER',
+      },
+    ];
+    for (const { events, code } of cases) {
+      const broker = await startBroker((_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end(sse(events));
+      });
+      const executorCalls: unknown[] = [];
+      const toolUses: unknown[] = [];
+      await expect(
+        runBrokerTurn({
+          credential: credential(broker.baseUrl),
+          prompt: 'hello',
+          tools: [bashTool],
+          executeTool: (call) => {
+            executorCalls.push(call);
+            return { behavior: 'deny', message: 'never' };
+          },
+          onToolUse: (call) => toolUses.push(call),
+        }),
+      ).rejects.toMatchObject({ code });
+      expect(executorCalls).toEqual([]);
+      expect(toolUses).toEqual([]);
+    }
   });
 
   it('rejects a truncated broker stream instead of reporting a successful result', async () => {

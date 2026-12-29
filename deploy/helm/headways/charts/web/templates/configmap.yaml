@@ -1,0 +1,12 @@
+{{- $env := .Values.config.env | default dict -}}
+{{- include "web.validateConfigEnv" $env -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "web.fullname" . }}-config
+  labels:
+{{ include "web.labels" . | indent 4 }}
+data:
+{{- range $key, $value := $env }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

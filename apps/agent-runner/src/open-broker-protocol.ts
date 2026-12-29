@@ -1,17 +1,18 @@
 /**
  * Bounded broker-protocol prerequisite for an open AgentBackend.
  *
- * This is not an agent loop and it does not execute tools. It performs exactly
- * one Anthropic Messages-compatible streaming exchange against the run-scoped
- * model broker at `${credential.baseUrl}/v1/messages`, using only the
- * run-issued credential for destination and authentication. There is no
- * environment fallback, redirect following, retry, or alternate endpoint.
+ * This is not an agent loop. It performs exactly one Anthropic
+ * Messages-compatible streaming exchange against the run-scoped model broker
+ * at `${credential.baseUrl}/v1/messages`, using only the run-issued credential
+ * for destination and authentication. There is no environment fallback,
+ * redirect following, retry, or alternate endpoint.
  *
- * If the broker returns a tool_use block, this module surfaces and refuses it.
- * Callers may inject a deny-only `executeTool` to exercise negotiation; a
- * non-deny decision is rejected. It never advertises tools the caller did not
- * provide and never runs a local tool. Persistent sessions, warm spares, the
- * built-in tool host, and default runner wiring remain separate decisions.
+ * If the broker returns a tool_use block, this module surfaces it and asks the
+ * caller's injected executor for a decision. A deny is refused; an allow is
+ * relayed with the executor's explicit text result. It never advertises tools
+ * the caller did not provide and never runs a local tool itself. Persistent
+ * sessions, warm spares, the built-in tool host, and default runner wiring
+ * remain separate decisions.
  */
 
 export type BrokerRunCredential = {
@@ -54,9 +55,21 @@ export type BrokerToolRefusal = {
   message: string;
 };
 
+export type BrokerToolExecutionResult =
+  | { behavior: 'deny'; message: string }
+  | { behavior: 'allow'; content: string; isError?: boolean };
+
 export type BrokerToolExecutor = (
   call: BrokerToolCall,
-) => Promise<{ behavior: 'deny'; message: string }> | { behavior: 'deny'; message: string };
+) => Promise<BrokerToolExecutionResult> | BrokerToolExecutionResult;
+
+export type BrokerToolOutcome = {
+  id: string;
+  name: string;
+  behavior: 'allow' | 'deny';
+  content: string;
+  isError: boolean;
+};
 
 export type BrokerTurnRequest = {
   credential: BrokerRunCredential;
@@ -79,6 +92,7 @@ export type BrokerTurnResult = {
   stopReason: string | null;
   usage: BrokerUsage;
   toolRefusals: BrokerToolRefusal[];
+  toolOutcomes: BrokerToolOutcome[];
 };
 
 export class BrokerProtocolError extends Error {
@@ -161,6 +175,39 @@ type PartialBlock = {
   inputJson?: string;
 };
 
+const RUN_BUDGET_EXCEEDED_MARKER = 'HEADWAYS_RUN_BUDGET_EXCEEDED';
+const ERROR_BODY_LIMIT_BYTES = 64 * 1024;
+const ERROR_BODY_DEADLINE_MS = 1_000;
+
+async function hasRunBudgetMarker(response: Response): Promise<boolean> {
+  if (response.status !== 403 || !response.body) return false;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let text = '';
+  try {
+    const expired = new Promise<'expired'>((resolve) => {
+      timer = setTimeout(() => resolve('expired'), ERROR_BODY_DEADLINE_MS);
+    });
+    while (text.length < ERROR_BODY_LIMIT_BYTES) {
+      const read = await Promise.race([reader.read(), expired]);
+      if (read === 'expired' || read.done) break;
+      text += decoder.decode(read.value, { stream: true });
+      if (text.includes(RUN_BUDGET_EXCEEDED_MARKER)) return true;
+    }
+    text += decoder.decode();
+    return text.includes(RUN_BUDGET_EXCEEDED_MARKER);
+  } finally {
+    if (timer) clearTimeout(timer);
+    try {
+      await reader.cancel();
+    } catch {
+      // Body cleanup is best-effort; the status is the error.
+    }
+    reader.releaseLock();
+  }
+}
+
 export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerTurnResult> {
   const endpoint = endpointFor(request.credential);
   if (!request.credential.apiKey) {
@@ -208,6 +255,13 @@ export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerT
   }
 
   if (!response.ok) {
+    if (response.status === 403 && (await hasRunBudgetMarker(response))) {
+      fail(
+        'BROKER_BUDGET_EXCEEDED',
+        'model broker rejected the turn: run budget exceeded',
+        response.status,
+      );
+    }
     try {
       await response.body?.cancel();
     } catch {
@@ -221,6 +275,7 @@ export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerT
 
   const usage: BrokerUsage = { input_tokens: 0, output_tokens: 0 };
   const refusals: BrokerToolRefusal[] = [];
+  const outcomes: BrokerToolOutcome[] = [];
   const partials = new Map<number, PartialBlock>();
   const finalized = new Map<number, BrokerContentBlock>();
   let stopReason: string | null = null;
@@ -233,37 +288,65 @@ export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerT
     request.onToolUse?.(call);
 
     if (!advertised.has(block.name)) {
-      refusals.push({
+      const message = 'tool was not advertised for this run';
+      refusals.push({ id: block.id, name: block.name, behavior: 'deny', message });
+      outcomes.push({
         id: block.id,
         name: block.name,
         behavior: 'deny',
-        message: 'tool was not advertised for this run',
+        content: message,
+        isError: true,
       });
       return;
     }
 
     if (request.executeTool) {
       const decision = await request.executeTool(call);
-      if (!decision || decision.behavior !== 'deny') {
-        fail(
-          'BROKER_TOOL_EXECUTION_UNSUPPORTED',
-          'this protocol slice accepts only a deny decision from executeTool',
-        );
+      if (decision?.behavior === 'deny') {
+        refusals.push({
+          id: block.id,
+          name: block.name,
+          behavior: 'deny',
+          message: decision.message,
+        });
+        outcomes.push({
+          id: block.id,
+          name: block.name,
+          behavior: 'deny',
+          content: decision.message,
+          isError: true,
+        });
+        return;
       }
-      refusals.push({
-        id: block.id,
-        name: block.name,
-        behavior: 'deny',
-        message: decision.message,
-      });
-      return;
+      if (decision?.behavior === 'allow' && typeof decision.content === 'string') {
+        outcomes.push({
+          id: block.id,
+          name: block.name,
+          behavior: 'allow',
+          content: decision.content,
+          isError: decision.isError === true,
+        });
+        return;
+      }
+      fail(
+        'BROKER_TOOL_EXECUTION_UNSUPPORTED',
+        'executeTool must return a deny message or an allowed text result',
+      );
     }
 
+    const message = 'tool execution is not enabled in this broker protocol slice';
     refusals.push({
       id: block.id,
       name: block.name,
       behavior: 'deny',
-      message: 'tool execution is not enabled in this broker protocol slice',
+      message,
+    });
+    outcomes.push({
+      id: block.id,
+      name: block.name,
+      behavior: 'deny',
+      content: message,
+      isError: true,
     });
   }
 
@@ -371,7 +454,6 @@ export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerT
       }
       finalized.set(index, block);
       partials.delete(index);
-      if (isToolUseBlock(block)) await finishToolUse(block);
       return;
     }
     if (type === 'message_delta') {
@@ -461,10 +543,16 @@ export async function runBrokerTurn(request: BrokerTurnRequest): Promise<BrokerT
     fail('BROKER_STREAM_INCOMPLETE', 'model broker stream had no stop_reason');
   }
 
+  const content = [...finalized.entries()].sort(([a], [b]) => a - b).map(([, block]) => block);
+  for (const block of content) {
+    if (isToolUseBlock(block)) await finishToolUse(block);
+  }
+
   return {
-    content: [...finalized.entries()].sort(([a], [b]) => a - b).map(([, block]) => block),
+    content,
     stopReason,
     usage,
     toolRefusals: refusals,
+    toolOutcomes: outcomes,
   };
 }

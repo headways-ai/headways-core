@@ -173,11 +173,15 @@ test('loads the immutable mode from the installation row and rejects a changed m
   );
 });
 
-test('ships an additive Installation/BootstrapClaim migration with an idempotent managed_shared backfill', () => {
+test('ships the explicit-mode Installation/BootstrapClaim migration in the fresh Core baseline', () => {
   const root = new URL('../../db/prisma/', import.meta.url);
   const schema = readFileSync(new URL('schema.prisma', root), 'utf8');
   const migration = readFileSync(
     new URL('migrations/20261226090000_installation_bootstrap_claims/migration.sql', root),
+    'utf8',
+  );
+  const baseline = readFileSync(
+    new URL('migrations/20261225000000_core_database_baseline/migration.sql', root),
     'utf8',
   );
 
@@ -185,11 +189,12 @@ test('ships an additive Installation/BootstrapClaim migration with an idempotent
   expect(schema).toContain('model BootstrapClaim {');
   expect(schema).toContain('@@map("installations")');
   expect(schema).toContain('@@map("bootstrap_claims")');
+  expect(schema).toMatch(/model Installation \{[\s\S]*?mode\s+InstallationMode\s+@map\("mode"\)/);
 
   expect(migration).toContain('CREATE TABLE "installations"');
   expect(migration).toContain('CREATE TABLE "bootstrap_claims"');
-  expect(migration).toContain("'managed_shared'");
-  expect(migration).toContain('WHERE EXISTS (SELECT 1 FROM "organizations")');
-  expect(migration).toContain('AND NOT EXISTS (SELECT 1 FROM "installations")');
-  expect(migration).not.toContain('UPDATE "installations"');
+  expect(migration).not.toContain('INSERT INTO "installations"');
+  expect(migration).not.toContain('WHERE EXISTS (SELECT 1 FROM "organizations")');
+  expect(baseline).toContain('CREATE TABLE "organizations"');
+  expect(baseline).not.toContain('CREATE TABLE "installations"');
 });

@@ -12,3 +12,9 @@ dependencies:
   - name: ingest
     version: 0.1.0
     condition: ingest.enabled
+  - name: api
+    version: 0.1.0
+    condition: api.enabled
+  - name: web
+    version: 0.1.0
+    condition: web.enabled

@@ -23,13 +23,41 @@ const dependencySections = [
   'optionalDependencies',
   'peerDependencies',
 ];
-const workspaceManifest = /^(?:packages\/[^/]+|apps\/docs|apps\/ingest)\/package\.json$/;
-const workspacePatterns = new Set(['packages/*', 'apps/docs', 'apps/ingest']);
+const workspaceManifest =
+  /^(?:packages\/[^/]+|apps\/(?:api|docs|ingest|web|worker))\/package\.json$/;
+const workspacePatterns = new Set([
+  'packages/*',
+  'apps/api',
+  'apps/docs',
+  'apps/ingest',
+  'apps/web',
+  'apps/worker',
+]);
 const appPrefixes = ['apps/docs/'];
 const appFiles = new Set([
   'apps/agent-runner/README.md',
   'apps/agent-runner/src/open-broker-protocol.ts',
   'apps/agent-runner/src/open-broker-protocol.test.ts',
+  'apps/agent-runner/src/open-runner-tool-turn.ts',
+  'apps/agent-runner/src/open-runner-tool-turn.test.ts',
+  'apps/api/README.md',
+  'apps/api/eslint.config.mjs',
+  'apps/api/package.json',
+  'apps/api/src/app.ts',
+  'apps/api/src/bootstrap/claim.ts',
+  'apps/api/src/bootstrap/config.ts',
+  'apps/api/src/capabilities.ts',
+  'apps/api/src/config.ts',
+  'apps/api/src/control-plane-auth.ts',
+  'apps/api/src/health.ts',
+  'apps/api/src/index.ts',
+  'apps/api/test/capabilities.test.ts',
+  'apps/api/test/config.test.ts',
+  'apps/api/test/control-plane-auth.test.ts',
+  'apps/api/test/health.test.ts',
+  'apps/api/tsconfig.json',
+  'apps/api/tsup.config.ts',
+  'apps/api/vitest.config.ts',
   'apps/ingest/README.md',
   'apps/ingest/eslint.config.mjs',
   'apps/ingest/package.json',
@@ -42,6 +70,28 @@ const appFiles = new Set([
   'apps/ingest/tests/unit/normalizer.test.ts',
   'apps/ingest/tsconfig.json',
   'apps/ingest/vitest.config.ts',
+  'apps/web/app/root.tsx',
+  'apps/web/app/routes.ts',
+  'apps/web/app/routes/api.auth.$.tsx',
+  'apps/web/app/routes/health.tsx',
+  'apps/web/eslint.config.mjs',
+  'apps/web/package.json',
+  'apps/web/react-router.config.ts',
+  'apps/web/server/app.js',
+  'apps/web/server/auth.server.ts',
+  'apps/web/server/env.server.ts',
+  'apps/web/server/index.js',
+  'apps/web/tsconfig.json',
+  'apps/web/vite.config.ts',
+  'apps/worker/README.md',
+  'apps/worker/eslint.config.mjs',
+  'apps/worker/package.json',
+  'apps/worker/src/index.ts',
+  'apps/worker/src/webhook-credentials.ts',
+  'apps/worker/src/webhook-delivery.ts',
+  'apps/worker/tsconfig.json',
+  'apps/worker/tsup.config.ts',
+  'apps/worker/vitest.config.ts',
 ]);
 const restrictedName =
   /^(?:\.env(?:\.|$)|\.npmrc$|\.yarnrc(?:\.|$)|\.pnpmfile\.|\.netrc$|\.pypirc$|\.git-credentials$|\.gitmodules$|\.htpasswd$|(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.|$)|authorized_keys$|values.*prod.*\.ya?ml$|(?:credentials|service[-_]?account|secrets?).*\.(?:json|ya?ml|toml|ini|conf|txt)$)|kubeconfig|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate(?:\..*)?|tfplan|tfvars(?:\.json)?|sqlite3?|db|sql|dump|bak|mdb|env)$/i;
@@ -50,6 +100,8 @@ const privateScope = /^@headways-[a-z0-9-]+\//i;
 const packageSpecifier = /^(@[^/@]+\/[^/@]+|[^/@]+)(?:@(.+))?$/;
 const helmValues = 'deploy/helm/headways/values.yaml';
 const reviewedTemplateKinds = new Map([
+  ['deploy/helm/headways/charts/api/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/web/templates/serviceaccount.yaml', 'ServiceAccount'],
   ['deploy/helm/headways/charts/pgcat/templates/secret-config.yaml', 'Secret'],
   ['deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml', 'ServiceAccount'],
   ['deploy/helm/headways/charts/ingest/templates/serviceaccount.yaml', 'ServiceAccount'],
@@ -70,8 +122,16 @@ function reviewedTemplate(path, root) {
   }
 }
 
+const reviewedMigrationPaths = new Set([
+  'packages/db/prisma/migrations/20261225000000_core_database_baseline/migration.sql',
+  'packages/db/prisma/migrations/20261226090000_installation_bootstrap_claims/migration.sql',
+  'packages/db/prisma/migrations/20261226140000_organization_cardinality_guard/migration.sql',
+  'packages/db/prisma/migrations/20261228120000_hosted_identity_adapter/migration.sql',
+  'packages/db/prisma/migrations/20261229090000_webhook_endpoint_deliveries/migration.sql',
+]);
+
 function restrictedPath(path, root) {
-  if (reviewedTemplate(path, root)) return false;
+  if (reviewedMigrationPaths.has(path) || reviewedTemplate(path, root)) return false;
   return (
     path.split('/').includes('.terraform') ||
     restrictedName.test(posix.basename(path)) ||
@@ -335,8 +395,9 @@ function inspect(root, parseYaml) {
       continue;
     const document = config(path, false);
     if (path === helmValues && isObject(document)) {
-      settings(path, document, ['deploymentMode', 'pgcat', 'ingest']);
-      for (const name of ['pgcat', 'ingest']) {
+      const optionalCharts = ['pgcat', 'ingest', 'api', 'web'];
+      settings(path, document, ['deploymentMode', ...optionalCharts]);
+      for (const name of optionalCharts) {
         if (document[name] !== undefined) {
           const value = document[name];
           if (!isObject(value) || Object.keys(value).length !== 1 || value.enabled !== false)
