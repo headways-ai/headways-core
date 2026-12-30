@@ -17,5 +17,10 @@ export default defineConfig({
       ignoreDeprecations: '6.0',
     },
   },
-  noExternal: ['@headways/webhook-emitter', '@headways/url-guard', 'undici'],
+  noExternal: [
+    '@headways/db/webhook-credentials',
+    '@headways/webhook-emitter',
+    '@headways/url-guard',
+    'undici',
+  ],
 });

@@ -624,12 +624,28 @@ test('exempts only exact reviewed template paths and still requires template con
 test('accepts only the exact isolated runner slice paths', () => {
   const root = createFixture();
   writeFile(root, 'apps/agent-runner/README.md', '# slice\n');
+  writeFile(root, 'apps/agent-runner/src/budget.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/budget.test.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-broker-protocol.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-broker-protocol.test.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.test.ts', 'export {};\n');
   assert.equal(runBoundary([root]).status, 0);
   writeFile(root, 'apps/agent-runner/src/extra.ts', 'export {};\n');
+  assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+});
+
+test('accepts only the exact isolated egress-gateway policy slice paths', () => {
+  const root = createFixture();
+  writeFile(root, 'apps/egress-gateway/README.md', '# slice\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-connector-policy.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-connector-policy.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-limits.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-limits.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/audit.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/audit.test.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+  writeFile(root, 'apps/egress-gateway/src/extra.ts', 'export {};\n');
   assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
 });
 

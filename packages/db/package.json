@@ -9,6 +9,11 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./webhook-credentials": {
+      "types": "./src/webhook-credentials.ts",
+      "import": "./src/webhook-credentials.ts"
+    },
+    "./positive-int": "./src/positive-int.ts",
     "./schema": "./generated/prisma/index.js"
   },
   "scripts": {

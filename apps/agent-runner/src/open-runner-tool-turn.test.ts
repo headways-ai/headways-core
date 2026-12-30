@@ -1,11 +1,13 @@
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createBudgetTracker, type ModelPricing } from './budget.js';
 import type { BrokerToolDefinition, BrokerUsage } from './open-broker-protocol.js';
 import {
   buildRoutineLookupCatalog,
   createHttpPermissionClient,
   createRunRoutineLookupClient,
   routineLookupEligibility,
+  RunnerBudgetExceededError,
   runRoutineLookupTurn,
   runToolTurn,
   type ListRoutinesFn,
@@ -61,9 +63,21 @@ function jsonResponse(res: ServerResponse, body: unknown, status = 200): void {
   res.end(JSON.stringify(body));
 }
 
+function usageStart(usage: BrokerUsage): Record<string, number> {
+  return {
+    input_tokens: usage.input_tokens,
+    ...(usage.cache_creation_input_tokens !== undefined
+      ? { cache_creation_input_tokens: usage.cache_creation_input_tokens }
+      : {}),
+    ...(usage.cache_read_input_tokens !== undefined
+      ? { cache_read_input_tokens: usage.cache_read_input_tokens }
+      : {}),
+  };
+}
+
 function textEvents(text: string, usage: BrokerUsage): Array<Record<string, unknown>> {
   return [
-    { type: 'message_start', message: { usage: { input_tokens: usage.input_tokens } } },
+    { type: 'message_start', message: { usage: usageStart(usage) } },
     { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
     { type: 'content_block_stop', index: 0 },
@@ -82,7 +96,7 @@ function toolEvents(
   usage: BrokerUsage = { input_tokens: 5, output_tokens: 3 },
 ): Array<Record<string, unknown>> {
   return [
-    { type: 'message_start', message: { usage: { input_tokens: usage.input_tokens } } },
+    { type: 'message_start', message: { usage: usageStart(usage) } },
     {
       type: 'content_block_start',
       index: 0,
@@ -106,6 +120,13 @@ function toolEvents(
 function credential(baseUrl: string) {
   return { baseUrl, apiKey: 'broker-run-token', model: 'broker-selected-model' };
 }
+
+const BUDGET_PRICING: ModelPricing = {
+  inputUsdPerMillion: 2,
+  outputUsdPerMillion: 10,
+  cacheReadUsdPerMillion: 0.2,
+  cacheWriteUsdPerMillion: 2.5,
+};
 
 async function startBroker(
   respond: (index: number, body: any, res: ServerResponse) => void | Promise<void>,
@@ -1007,5 +1028,298 @@ describe('open runner routine lookup turn', () => {
         runId: 'run-16',
       }),
     ).toThrow(/https/i);
+  });
+});
+
+describe('open runner budget enforcement', () => {
+  it('accumulates broker usage into the tracker across turns and succeeds within budget', async () => {
+    const firstUsage: BrokerUsage = {
+      input_tokens: 1000,
+      output_tokens: 500,
+      cache_read_input_tokens: 200,
+      cache_creation_input_tokens: 100,
+    };
+    const secondUsage: BrokerUsage = {
+      input_tokens: 2000,
+      output_tokens: 1000,
+      cache_read_input_tokens: 300,
+      cache_creation_input_tokens: 0,
+    };
+    const broker = await startBroker((index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (index === 0) res.end(sse(toolEvents('list_routines', { query: 'weather' }, firstUsage)));
+      else res.end(sse(textEvents('Use the Weather digest routine.', secondUsage)));
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({ budgetUsdMax: 1, pricing: BUDGET_PRICING });
+    let exceeded = 0;
+    budget.onExceeded(() => {
+      exceeded++;
+    });
+
+    const result = await runRoutineLookupTurn({
+      credential: credential(broker.baseUrl),
+      runId: 'run-budget-a',
+      policy: { kind: 'user_initiated' },
+      listRoutines: lookupClient(lookup, 'run-budget-a'),
+      permission: permissionClient(permission),
+      budget,
+      prompt: 'find the weather routine',
+    });
+
+    expect(broker.requests).toHaveLength(2);
+    expect(permission.requests).toHaveLength(1);
+    expect(lookup.requests).toHaveLength(1);
+    expect(result.turns).toBe(2);
+    expect(result.stopReason).toBe('end_turn');
+    expect(result.content).toEqual([{ type: 'text', text: 'Use the Weather digest routine.' }]);
+    expect(result.usage).toEqual({
+      input_tokens: 3000,
+      output_tokens: 1500,
+      cache_creation_input_tokens: 100,
+      cache_read_input_tokens: 500,
+    });
+
+    // First exchange: 1000*2 + 500*10 + 200*0.2 + 100*2.5 = 7290 micro-USD.
+    // Second exchange: 2000*2 + 1000*10 + 300*0.2 + 0*2.5 = 14060 micro-USD.
+    expect(budget.totalUsd()).toBeCloseTo(0.02135, 12);
+    expect(budget.tokens()).toEqual({
+      input: 3000,
+      output: 1500,
+      cacheRead: 500,
+      cacheWrite: 100,
+    });
+    expect(budget.isExceeded()).toBe(false);
+    expect(exceeded).toBe(0);
+  });
+
+  it('stops before contacting the broker or running tools when the supplied budget is already exceeded', async () => {
+    const broker = await startBroker((_index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(sse(textEvents('Should never be requested.', { input_tokens: 1, output_tokens: 1 })));
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({
+      budgetUsdMax: 0.01,
+      pricing: BUDGET_PRICING,
+      initialSpentUsd: 0.01,
+    });
+    let exceeded = 0;
+    budget.onExceeded(() => {
+      exceeded++;
+    });
+    const toolUses: unknown[] = [];
+
+    let thrown: unknown;
+    try {
+      await runRoutineLookupTurn({
+        credential: credential(broker.baseUrl),
+        runId: 'run-budget-b',
+        policy: { kind: 'user_initiated' },
+        listRoutines: lookupClient(lookup, 'run-budget-b'),
+        permission: permissionClient(permission),
+        budget,
+        onToolUse: (call) => toolUses.push(call),
+        prompt: 'find the weather routine',
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(RunnerBudgetExceededError);
+    const error = thrown as RunnerBudgetExceededError;
+    expect(error.code).toBe('RUNNER_BUDGET_EXCEEDED');
+    expect(error.stopStatus).toBe('budget_exceeded');
+    expect(error.cancellationReason).toBe('budget');
+    expect(error.totalUsd).toBe(0.01);
+    expect(error.remainingUsd).toBe(0);
+    expect(error.message).toContain('run budget exceeded');
+
+    expect(budget.isExceeded()).toBe(true);
+    // The pinned tracker checked initial spend at construction, before this
+    // listener could subscribe; the runner must not fire the event either.
+    expect(exceeded).toBe(0);
+    expect(toolUses).toEqual([]);
+    expect(broker.requests).toEqual([]);
+    expect(permission.requests).toEqual([]);
+    expect(lookup.requests).toEqual([]);
+  });
+
+  it('does not re-fire onExceeded for a tracker that crossed before the run', async () => {
+    const broker = await startBroker((_index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(sse(textEvents('Should never be requested.', { input_tokens: 1, output_tokens: 1 })));
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({ budgetUsdMax: 0.01, pricing: BUDGET_PRICING });
+    const crossed: number[] = [];
+    budget.onExceeded((total) => crossed.push(total));
+    budget.addUsd(0.01);
+    expect(crossed).toHaveLength(1);
+
+    await expect(
+      runRoutineLookupTurn({
+        credential: credential(broker.baseUrl),
+        runId: 'run-budget-b2',
+        policy: { kind: 'user_initiated' },
+        listRoutines: lookupClient(lookup, 'run-budget-b2'),
+        permission: permissionClient(permission),
+        budget,
+        prompt: 'find the weather routine',
+      }),
+    ).rejects.toMatchObject({ code: 'RUNNER_BUDGET_EXCEEDED' });
+
+    expect(crossed).toEqual([0.01]);
+    expect(broker.requests).toEqual([]);
+    expect(permission.requests).toEqual([]);
+    expect(lookup.requests).toEqual([]);
+  });
+
+  it('stops before executing returned tool calls or starting a second exchange when usage crosses the budget', async () => {
+    const broker = await startBroker((index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (index === 0) {
+        // 1000*2 + 1000*10 = 0.012 >= 0.01 budget cap.
+        res.end(
+          sse(
+            toolEvents(
+              'list_routines',
+              { query: 'weather' },
+              { input_tokens: 1000, output_tokens: 1000 },
+            ),
+          ),
+        );
+      } else {
+        res.end(
+          sse(textEvents('Should never be requested.', { input_tokens: 1, output_tokens: 1 })),
+        );
+      }
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({ budgetUsdMax: 0.01, pricing: BUDGET_PRICING });
+    const crossed: number[] = [];
+    budget.onExceeded((total) => crossed.push(total));
+    const toolUses: unknown[] = [];
+
+    let thrown: unknown;
+    try {
+      await runRoutineLookupTurn({
+        credential: credential(broker.baseUrl),
+        runId: 'run-budget-c',
+        policy: { kind: 'user_initiated' },
+        listRoutines: lookupClient(lookup, 'run-budget-c'),
+        permission: permissionClient(permission),
+        budget,
+        onToolUse: (call) => toolUses.push(call),
+        prompt: 'find the weather routine',
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(RunnerBudgetExceededError);
+    const error = thrown as RunnerBudgetExceededError;
+    expect(error.code).toBe('RUNNER_BUDGET_EXCEEDED');
+    expect(error.stopStatus).toBe('budget_exceeded');
+    expect(error.cancellationReason).toBe('budget');
+    expect(error.totalUsd).toBeCloseTo(0.012, 12);
+    expect(error.remainingUsd).toBeCloseTo(-0.002, 12);
+
+    expect(crossed).toHaveLength(1);
+    expect(crossed[0]).toBeCloseTo(0.012, 12);
+    expect(budget.totalUsd()).toBeCloseTo(0.012, 12);
+    expect(budget.tokens()).toEqual({ input: 1000, output: 1000, cacheRead: 0, cacheWrite: 0 });
+    expect(budget.isExceeded()).toBe(true);
+    // Exchange 1 returned a tool_use block, but the crossing stops before the
+    // permission gate, handler/lookup request, or a second broker exchange.
+    expect(toolUses).toEqual([]);
+    expect(broker.requests).toHaveLength(1);
+    expect(permission.requests).toEqual([]);
+    expect(lookup.requests).toEqual([]);
+  });
+
+  it('stops with budget exceeded when the terminal exchange crosses the cap', async () => {
+    const broker = await startBroker((_index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(sse(textEvents('Done.', { input_tokens: 1000, output_tokens: 1000 })));
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({ budgetUsdMax: 0.01, pricing: BUDGET_PRICING });
+    const crossed: number[] = [];
+    budget.onExceeded((total) => crossed.push(total));
+
+    await expect(
+      runRoutineLookupTurn({
+        credential: credential(broker.baseUrl),
+        runId: 'run-budget-d',
+        policy: { kind: 'user_initiated' },
+        listRoutines: lookupClient(lookup, 'run-budget-d'),
+        permission: permissionClient(permission),
+        budget,
+        prompt: 'find the weather routine',
+      }),
+    ).rejects.toMatchObject({ code: 'RUNNER_BUDGET_EXCEEDED' });
+
+    expect(crossed).toHaveLength(1);
+    expect(budget.totalUsd()).toBeCloseTo(0.012, 12);
+    expect(broker.requests).toHaveLength(1);
+    expect(permission.requests).toEqual([]);
+    expect(lookup.requests).toEqual([]);
+  });
+
+  it('checks the budget again before starting the next broker exchange after tool execution', async () => {
+    const broker = await startBroker((index, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (index === 0) {
+        res.end(
+          sse(
+            toolEvents(
+              'list_routines',
+              { query: 'weather' },
+              { input_tokens: 1000, output_tokens: 500 },
+            ),
+          ),
+        );
+      } else {
+        res.end(
+          sse(textEvents('Should never be requested.', { input_tokens: 1, output_tokens: 1 })),
+        );
+      }
+    });
+    const permission = await startPermissionServer((body, res) => allow(body, res));
+    const lookup = await startLookupServer();
+    const budget = createBudgetTracker({ budgetUsdMax: 0.015, pricing: BUDGET_PRICING });
+    const crossed: number[] = [];
+    budget.onExceeded((total) => crossed.push(total));
+    const client = lookupClient(lookup, 'run-budget-e');
+    const spendingLookup: ListRoutinesFn = async (query, options) => {
+      // Simulate an externally-priced tool spend (e.g. grounded search) that
+      // crosses the cap after exchange 1's usage was already under budget.
+      budget.addUsd(0.02);
+      return client(query, options);
+    };
+
+    await expect(
+      runRoutineLookupTurn({
+        credential: credential(broker.baseUrl),
+        runId: 'run-budget-e',
+        policy: { kind: 'user_initiated' },
+        listRoutines: spendingLookup,
+        permission: permissionClient(permission),
+        budget,
+        prompt: 'find the weather routine',
+      }),
+    ).rejects.toMatchObject({ code: 'RUNNER_BUDGET_EXCEEDED' });
+
+    expect(crossed).toHaveLength(1);
+    expect(budget.isExceeded()).toBe(true);
+    expect(broker.requests).toHaveLength(1);
+    expect(permission.requests).toHaveLength(1);
+    expect(lookup.requests).toHaveLength(1);
   });
 });

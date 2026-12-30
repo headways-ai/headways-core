@@ -36,6 +36,8 @@ const workspacePatterns = new Set([
 const appPrefixes = ['apps/docs/'];
 const appFiles = new Set([
   'apps/agent-runner/README.md',
+  'apps/agent-runner/src/budget.ts',
+  'apps/agent-runner/src/budget.test.ts',
   'apps/agent-runner/src/open-broker-protocol.ts',
   'apps/agent-runner/src/open-broker-protocol.test.ts',
   'apps/agent-runner/src/open-runner-tool-turn.ts',
@@ -58,6 +60,13 @@ const appFiles = new Set([
   'apps/api/tsconfig.json',
   'apps/api/tsup.config.ts',
   'apps/api/vitest.config.ts',
+  'apps/egress-gateway/README.md',
+  'apps/egress-gateway/src/agent-run-connector-policy.ts',
+  'apps/egress-gateway/src/agent-run-connector-policy.test.ts',
+  'apps/egress-gateway/src/agent-run-limits.ts',
+  'apps/egress-gateway/src/agent-run-limits.test.ts',
+  'apps/egress-gateway/src/audit.ts',
+  'apps/egress-gateway/src/audit.test.ts',
   'apps/ingest/README.md',
   'apps/ingest/eslint.config.mjs',
   'apps/ingest/package.json',

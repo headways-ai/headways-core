@@ -9,6 +9,7 @@ import {
   type BrokerToolOutcome,
   type BrokerUsage,
 } from './open-broker-protocol.js';
+import type { BudgetTracker } from './budget.js';
 
 export type RoutineLookupPolicy = {
   kind?: string;
@@ -378,6 +379,13 @@ export type ToolTurnRequest = {
   system?: string;
   maxTokens?: number;
   maxTurns?: number;
+  /**
+   * Optional per-run budget tracker. When provided, the runner checks the
+   * tracker before each broker exchange and after recording each exchange's
+   * token usage, so a pre-exceeded or newly crossed budget stops the loop
+   * before further tool execution or broker exchanges.
+   */
+  budget?: BudgetTracker;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   onTextDelta?: (text: string) => void;
@@ -404,6 +412,29 @@ export class RunnerToolTurnError extends Error {
     super(message);
     this.name = 'RunnerToolTurnError';
     this.code = code;
+  }
+}
+
+/**
+ * Raised when a caller-supplied budget tracker is already at or over its cap,
+ * or crosses the cap after an exchange's usage is recorded. The terminal
+ * values mirror the pinned dispatcher's budget stop contract: teardown status
+ * `budget_exceeded` with `cancellationReason: 'budget'`.
+ */
+export class RunnerBudgetExceededError extends RunnerToolTurnError {
+  readonly totalUsd: number;
+  readonly remainingUsd: number;
+  readonly stopStatus = 'budget_exceeded' as const;
+  readonly cancellationReason = 'budget' as const;
+
+  constructor(totalUsd: number, remainingUsd: number) {
+    super(
+      'RUNNER_BUDGET_EXCEEDED',
+      `run budget exceeded: totalUsd=${totalUsd}, remainingUsd=${remainingUsd}`,
+    );
+    this.name = 'RunnerBudgetExceededError';
+    this.totalUsd = totalUsd;
+    this.remainingUsd = remainingUsd;
   }
 }
 
@@ -471,9 +502,10 @@ export async function runToolTurn(request: ToolTurnRequest): Promise<ToolTurnRes
     signal: request.signal,
   });
   const handlers = request.catalog.handlers;
+  const budget = request.budget;
   let turns = 0;
 
-  const executeTool: BrokerToolExecutor = async (call) => {
+  const executeToolCall: BrokerToolExecutor = async (call) => {
     throwIfAborted(request.signal);
     if (turns >= maxTurns) {
       return { behavior: 'deny', message: 'tool execution is not available at the turn limit' };
@@ -507,11 +539,70 @@ export async function runToolTurn(request: ToolTurnRequest): Promise<ToolTurnRes
     }
   };
 
+  // Budget-tracked runs must see an exchange's usage before any tool call
+  // returned by that exchange runs. The broker protocol executes tools before
+  // returning usage, so the tracked path passes a side-effect-free executor to
+  // runBrokerTurn and replays the tool calls here after budget accounting.
+  const deferToolExecution: BrokerToolExecutor = () => ({
+    behavior: 'deny',
+    message: 'tool execution is deferred until the exchange budget is checked',
+  });
+
+  const advertisedTools = new Set(request.catalog.definitions.map((definition) => definition.name));
+
+  const executeDeferredToolCalls = async (
+    content: BrokerContentBlock[],
+  ): Promise<BrokerToolOutcome[]> => {
+    const outcomes: BrokerToolOutcome[] = [];
+    for (const block of content) {
+      if (block.type !== 'tool_use') continue;
+      if (typeof (block as { id?: unknown }).id !== 'string') continue;
+      const call = block as BrokerToolCall;
+      request.onToolUse?.(call);
+      if (!advertisedTools.has(call.name)) {
+        outcomes.push({
+          id: call.id,
+          name: call.name,
+          behavior: 'deny',
+          content: 'tool was not advertised for this run',
+          isError: true,
+        });
+        continue;
+      }
+      const decision = await executeToolCall(call);
+      if (decision.behavior === 'deny') {
+        outcomes.push({
+          id: call.id,
+          name: call.name,
+          behavior: 'deny',
+          content: decision.message,
+          isError: true,
+        });
+        continue;
+      }
+      outcomes.push({
+        id: call.id,
+        name: call.name,
+        behavior: 'allow',
+        content: decision.content,
+        isError: decision.isError === true,
+      });
+    }
+    return outcomes;
+  };
+
+  const assertBudgetAvailable = (): void => {
+    if (budget?.isExceeded()) {
+      throw new RunnerBudgetExceededError(budget.totalUsd(), budget.remainingUsd());
+    }
+  };
+
   const usage: BrokerUsage = { input_tokens: 0, output_tokens: 0 };
   const toolOutcomes: BrokerToolOutcome[] = [];
 
   while (turns < maxTurns) {
     throwIfAborted(request.signal);
+    assertBudgetAvailable();
     turns += 1;
     const result = await runBrokerTurn({
       credential: request.credential,
@@ -522,16 +613,30 @@ export async function runToolTurn(request: ToolTurnRequest): Promise<ToolTurnRes
       signal: request.signal,
       fetchImpl: request.fetchImpl,
       onTextDelta: request.onTextDelta,
-      onToolUse: request.onToolUse,
-      executeTool,
+      onToolUse: budget ? undefined : request.onToolUse,
+      executeTool: budget ? deferToolExecution : executeToolCall,
     });
     addUsage(usage, result.usage);
-    toolOutcomes.push(...result.toolOutcomes);
-    if (result.toolOutcomes.length === 0) {
+    if (budget) {
+      // Same token mapping as the pinned dispatcher: Anthropic cache-creating
+      // tokens are write tokens, cache-reading tokens are read tokens.
+      budget.add({
+        tokensInput: result.usage.input_tokens,
+        tokensOutput: result.usage.output_tokens,
+        tokensCacheRead: result.usage.cache_read_input_tokens,
+        tokensCacheWrite: result.usage.cache_creation_input_tokens,
+      });
+      assertBudgetAvailable();
+    }
+    const exchangeOutcomes = budget
+      ? await executeDeferredToolCalls(result.content)
+      : result.toolOutcomes;
+    toolOutcomes.push(...exchangeOutcomes);
+    if (exchangeOutcomes.length === 0) {
       return { content: result.content, stopReason: result.stopReason, usage, toolOutcomes, turns };
     }
 
-    const outcomesById = new Map(result.toolOutcomes.map((outcome) => [outcome.id, outcome]));
+    const outcomesById = new Map(exchangeOutcomes.map((outcome) => [outcome.id, outcome]));
     const toolResults: Array<Record<string, unknown>> = [];
     for (const block of result.content) {
       if (block.type !== 'tool_use') continue;

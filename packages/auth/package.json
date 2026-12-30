@@ -12,6 +12,18 @@
     "./local-auth": {
       "types": "./src/local-auth.ts",
       "import": "./src/local-auth.ts"
+    },
+    "./egress-proxy-ticket": {
+      "types": "./src/egress-proxy-ticket.ts",
+      "import": "./src/egress-proxy-ticket.ts"
+    },
+    "./connection-handle": {
+      "types": "./src/connection-handle.ts",
+      "import": "./src/connection-handle.ts"
+    },
+    "./secret-store": {
+      "types": "./src/secret-store.ts",
+      "import": "./src/secret-store.ts"
     }
   },
   "scripts": {

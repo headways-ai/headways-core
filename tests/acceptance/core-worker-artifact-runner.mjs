@@ -166,10 +166,20 @@ function capture(command, args, env = isolatedEnv()) {
 const sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
 async function waitForReady(containerId, socketPath, configDir) {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
     const result = spawnSync(
       'docker',
-      dockerArgs(socketPath, ['exec', containerId, 'pg_isready', '-U', user, '-d', database]),
+      dockerArgs(socketPath, [
+        'exec',
+        containerId,
+        'psql',
+        '-U',
+        user,
+        '-d',
+        database,
+        '-Atc',
+        'select 1;',
+      ]),
       { env: dockerEnv(socketPath, configDir), stdio: 'ignore' },
     );
     if (result.status === 0) return;
