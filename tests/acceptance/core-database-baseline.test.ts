@@ -98,6 +98,7 @@ describe('Core database shipping baseline', () => {
       '20261226140000_organization_cardinality_guard',
       '20261228120000_hosted_identity_adapter',
       '20261229090000_webhook_endpoint_deliveries',
+      '20261231000000_core_connector_egress_catalog',
     ]);
 
     const installation = readFileSync(

@@ -75,6 +75,7 @@ describe('Core webhook outbox shipping schema', () => {
       '20261226140000_organization_cardinality_guard',
       '20261228120000_hosted_identity_adapter',
       migrationName,
+      '20261231000000_core_connector_egress_catalog',
     ]);
     expect(migrationSql).toContain('CREATE TYPE "WebhookDeliveryStatus"');
     expect(migrationSql).toContain('CREATE TABLE "webhook_endpoints"');

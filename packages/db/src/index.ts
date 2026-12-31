@@ -34,3 +34,5 @@ export {
   getDeliveryForRedelivery,
 } from './webhook-endpoints.js';
 export type { WebhookEndpointPublic, WebhookDeliveryHistoryRow } from './webhook-endpoints.js';
+export { createPrismaAllowListStore, isOrgConnectorEnabled } from './egress-allow-list-store.js';
+export type { AllowListConnectorRow, EgressAllowListStore } from './egress-allow-list-store.js';

@@ -155,7 +155,7 @@ describe('Core bootstrap claim route boundary', () => {
       'c9449a30588ce9413512021923327efde7a9da0fb10a35a8a28d2ef60f88b6d4',
     );
     expect(sha256('packages/db/src/index.ts')).toBe(
-      'eb83c8fa873b3da9aa68ca54fb08dd3c360a6eceea58b15740eb32a759c00798',
+      'd31d9bc7556cb1e5e622ba8584f9829f7e96a73dbdaec57ebbd957181dce7c45',
     );
   });
 

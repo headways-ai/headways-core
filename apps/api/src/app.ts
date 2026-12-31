@@ -18,6 +18,11 @@ import {
   type ControlPlaneIdTokenVerifier,
 } from './control-plane-auth.js';
 import { createHealthRoutes } from './health.js';
+import {
+  loadIdentityReceiverApiConfig,
+  type IdentityReceiverApiConfig,
+} from './identity/config.js';
+import { createIdentityReceiverRoutes, IDENTITY_RECEIVER_BASE_PATH } from './identity/routes.js';
 import { createOrgAdminGuard } from './middleware/org-admin.js';
 import { createWebhookAdminRoutes, WEBHOOK_ADMIN_BASE_PATH } from './webhooks/routes.js';
 
@@ -25,6 +30,8 @@ export type CoreApiAppOptions = {
   prisma: PrismaClient;
   controlPlane: ControlPlaneApiConfig;
   verifyWorkloadIdentity?: ControlPlaneIdTokenVerifier;
+  verifyIdentityReceiverToken?: ControlPlaneIdTokenVerifier;
+  identityReceiver?: IdentityReceiverApiConfig;
   bootstrapClaim?: BootstrapClaimApiConfig;
   webhookAdmin?: WebhookAdminApiConfig;
 };
@@ -64,6 +71,20 @@ export function createCoreApiApp(options: CoreApiAppOptions): Hono {
       createBootstrapClaimRoutes({ prisma: options.prisma, config: options.bootstrapClaim }),
     );
   }
+
+  const identityReceiver = options.identityReceiver ?? loadIdentityReceiverApiConfig(process.env);
+  const verifyIdentityReceiverToken =
+    options.verifyIdentityReceiverToken ?? options.verifyWorkloadIdentity;
+  app.route(
+    IDENTITY_RECEIVER_BASE_PATH,
+    createIdentityReceiverRoutes({
+      config: identityReceiver,
+      prisma: options.prisma,
+      ...(verifyIdentityReceiverToken === undefined
+        ? {}
+        : { verifyIdToken: verifyIdentityReceiverToken }),
+    }),
+  );
 
   const webhookAdmin = options.webhookAdmin ?? loadWebhookAdminApiConfig(process.env);
   if (webhookAdmin.enabled) {

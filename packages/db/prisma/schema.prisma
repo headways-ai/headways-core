@@ -64,6 +64,7 @@ model User {
   memberships               OrgMember[]
   invitationsSent           Invitation[]               @relation("InvitationInviter")
   identityDirectorySubjects IdentityDirectorySubject[]
+  connections               Connection[]
 
   @@map("users")
 }
@@ -170,6 +171,8 @@ model Organization {
   identityDirectorySubjects IdentityDirectorySubject[]
   webhookEndpoints          WebhookEndpoint[]          @relation("WebhookEndpointOrg")
   webhookDeliveries         WebhookDelivery[]          @relation("WebhookDeliveryOrg")
+  orgConnectors             OrgConnector[]
+  connections               Connection[]
 
   @@index([ownerId])
   @@map("organizations")
@@ -353,4 +356,94 @@ model WebhookDelivery {
   @@index([endpointId, createdAt(sort: Desc)])
   @@index([orgId, createdAt], map: "webhook_deliveries_organization_id_created_at_idx")
   @@map("webhook_deliveries")
+}
+
+model Connector {
+  id        String   @id @default(cuid()) @map("id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  /// Stable variant key used in catalog rows and API calls.
+  key String @unique @map("key")
+
+  /// This variant's single identity: "personal" | "org".
+  identity String @default("personal") @map("identity")
+
+  displayName String  @map("display_name")
+  logoUrl     String? @map("logo_url")
+
+  /// "remote_mcp" | "local_mcp" | "first_party".
+  integrationType String @default("first_party") @map("integration_type")
+
+  /// "oauth-server" | "oauth-client" | "api-key" | "cli" | "bot".
+  authType String @default("oauth-server") @map("auth_type")
+
+  /// For mcp: { type, url, oauth: { callbackPort } }. For api_key: { apiUrl }.
+  configTemplate Json @default("{}") @map("config_template")
+
+  /// "active" | "mock_only" | "deprecated".
+  status String @default("active") @map("status")
+
+  orgConnectors OrgConnector[]
+  connections   Connection[]
+
+  @@map("connectors")
+}
+
+/// Per-organization enablement row. Row presence is the opt-in: a missing
+/// OrgConnector denies the organization's use of the connector (FR-014a).
+model OrgConnector {
+  id        String   @id @default(cuid()) @map("id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  connectorKey String    @map("connector_key")
+  connector    Connector @relation(fields: [connectorKey], references: [key], onDelete: Cascade)
+
+  enabled Boolean @default(true) @map("enabled")
+
+  /// Partial override of Connector.configTemplate plus auth fields.
+  /// For mcp: { clientId, url, callbackPort } are valid keys.
+  configOverride Json? @map("config_override")
+
+  @@unique([organizationId, connectorKey])
+  @@map("org_connectors")
+}
+
+/// An authenticated instance of a connector for an organization.
+model Connection {
+  id        String   @id @default(cuid()) @map("id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  /// The acting principal. Set for `personal`, null for `org`.
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  connectorKey String    @map("connector_key")
+  connector    Connector @relation(fields: [connectorKey], references: [key], onDelete: Cascade)
+
+  /// "personal" | "org".
+  identity String @default("personal") @map("identity")
+
+  /// Upstream instance discriminator; null means unbound.
+  instanceKey String? @map("instance_key")
+
+  /// "enabled" | "initializing" | "active" | "needs_relink" | "expired"
+  /// | "revoked" | "disabled" | "error".
+  status String @default("enabled") @map("status")
+
+  revokedAt DateTime? @map("revoked_at")
+
+  @@unique([organizationId, connectorKey, identity, userId, instanceKey])
+  @@index([userId, organizationId])
+  @@index([organizationId])
+  @@index([organizationId, connectorKey, identity])
+  @@map("connections")
 }

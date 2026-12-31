@@ -41,8 +41,18 @@ export default defineConfig({
           if (args.importer.includes('/apps/api/src/webhooks/')) {
             return { path: dbWebhookEndpointsSource };
           }
+          // The identity receiver route uses the generated Prisma client
+          // through its schema entry. Keep that generated client external in
+          // the compiled artifact instead of embedding it in the bundle.
+          if (args.importer.includes('/apps/api/src/identity/')) {
+            return { path: '@headways/db/schema', external: true };
+          }
           return { path: '@headways/db/schema', external: true };
         });
+        build.onResolve({ filter: /^@headways\/db\/schema$/ }, () => ({
+          path: '@headways/db/schema',
+          external: true,
+        }));
         build.onResolve({ filter: /^@headways\/webhook-emitter$/ }, (args) => {
           if (args.importer.includes('/apps/api/src/webhooks/')) {
             return { path: webhookCatalogSource };

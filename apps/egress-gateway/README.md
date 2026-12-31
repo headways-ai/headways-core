@@ -1,14 +1,14 @@
-# Egress gateway (bounded pure-policy and runtime slice)
+# Egress gateway (bounded pure-policy and HTTP/CONNECT runtime slice)
 
 This directory is currently a **source-only isolated slice**, not the full
 egress gateway application. It has no package manifest, is not in the pnpm
-workspace, and is not wired into `forward.ts`, `server.ts`, a process entrypoint,
-credential injection or any default path. The slice now carries both the pure
-policy helpers and the standalone runtime modules (handle verification,
-injectable allow-list and the L4 CONNECT proxy factory with real loopback TCP
-tests). The full gateway still requires the DB-backed connector policy,
-credential resolution/forwarding and server wiring; those items are not claimed
-here.
+workspace, and is not wired into `forward.ts`, a process entrypoint, credential
+injection or any default path. The slice carries the pure policy helpers and the
+standalone runtime modules (handle verification, injectable allow-list, the L4
+CONNECT proxy factory and the standalone HTTP/CONNECT server factory, with real
+loopback TCP tests). The full gateway still requires the DB-backed connector
+policy, credential resolution/forwarding, the `/v1/egress/forward` route and
+Slack verification; those items are not claimed here.
 
 ## What is here
 
@@ -76,8 +76,33 @@ here.
   - `ConnectProxyDeps` supports `isAllowed`, `authenticate`, `revalidate` and a
     test/ops `revalidateIntervalMs` override (default 5000 ms); the tunnel cap,
     `MAX_TUNNELS`, and all other timeouts are pinned constants.
+- `src/server.ts` — standalone HTTP/CONNECT server factory (T202k-S7):
+  - `createCoreEgressGatewayServer({ allowListStore?, connectProxyDeps?, checkReady? })`
+    returns `{ server, start(options?), close() }` for one `node:http` listener
+    that serves probes and L4 CONNECT tunneling;
+  - `GET /health` returns `200 {"status":"ok"}` without running `checkReady`;
+  - `GET /readyz` runs the optional `checkReady()` and returns
+    `200 {"status":"ready"}`, or `503 {"status":"not_ready"}` when the check
+    throws, rejects or returns `false`;
+  - unknown HTTP routes return `404 {"error":"not_found"}`; non-GET methods on
+    `/health` and `/readyz` return `405 {"error":"method_not_allowed"}` with
+    `Allow: GET`;
+  - the listener reuses the `http.Server` from `createConnectProxy`: its
+    plain-HTTP `request` handler is replaced by the probe router while its
+    `'connect'` listener and tunnel state are untouched, so ticket auth,
+    allow-list, revalidation, audit, tunnel limits and raw TCP splicing are
+    exactly the `connect-proxy` behavior described above;
+  - `start({ host?, port? })` defaults to `127.0.0.1:0` (ephemeral), returns the
+    bound `{ host, port }` and is idempotent while listening; invalid bind
+    options reject and a failed bind leaves the server startable again;
+  - `close()` stops accepting connections, destroys tracked sockets (including
+    open CONNECT tunnels), waits for the listener to close and is idempotent;
+  - a supplied `allowListStore` is installed with `configureAllowListStore` on
+    `start()` and reset to the static-only default on `close()`; when
+    `allowListStore` is omitted the process-global store is left untouched.
 
-Intended future wiring for the allow-list seam (not present in this slice):
+Intended future wiring for the allow-list seam (the server accepts a store via
+`allowListStore`; no Prisma query is present in this slice):
 
 ```ts
 configureAllowListStore({
@@ -102,10 +127,25 @@ from this slice.
 
 - **Not the full gateway.** There is no `forward.ts`, `enforce.ts`,
   `credential-inject.ts`, `policy-cache.ts`, `meter.ts`, `drift-check.ts`,
-  `server.ts`, Slack verification or DB-backed connector policy here. No
-  process entrypoint, TLS termination, HTTP forwarding, redirect handling,
-  approval/effect binding, persistence or runner integration is present or
-  claimed.
+  Slack verification or DB-backed connector policy here. `server.ts` is only the
+  bounded probe + CONNECT factory: it has no `/v1/egress/forward`,
+  `/v1/internal/slack/verify` or `/healthz` route, no process entrypoint, no
+  environment/Helm port wiring, no TLS termination, no HTTP forwarding, no
+  redirect handling, no approval/effect binding, no persistence and no runner
+  integration.
+- **Bounded server semantics.** `/health` and `/readyz` are unauthenticated
+  plain HTTP endpoints; there is no `/healthz` alias, no trailing-slash
+  normalization and no readiness caching or timeout around `checkReady()` (a
+  hanging check holds the request open until the probe client times out). A
+  combined server returns `404` for plain HTTP routes other than `/health` and
+  `/readyz`, while the standalone `createConnectProxy` factory keeps its own
+  `405 CONNECT only` response. `start()` binds loopback port `0` by default, so
+  deployment callers must pass the real host/port. The allow-list store remains
+  process-global: while a server installs `allowListStore`, every proxy in that
+  process shares it, and `close()` restores the static-only default. Active
+  CONNECT tunnels are cut immediately on `close()` with no drain grace period;
+  each already emitted its allow audit event when it opened. A server instance
+  starts once — `start()` after `close()` rejects.
 - **No Prisma wiring and no default revalidator.** `AllowListStore` is an
   injectable seam only; the pinned Prisma catalog queries, the pinned
   `defaultRevalidate` queries against active runs, organization execution state
@@ -126,8 +166,9 @@ from this slice.
   `@headways/enterprise-identity` or any proprietary SDK, and adds no manifest
   dependency or lockfile change.
 - **Not a T202/T202k completion claim.** Agent-runner wiring, the model broker,
-  the full CONNECT proxy service, sandbox integration, DB-backed policy and
-  deployment qualification remain open.
+  the `/v1/egress/forward` route, DB-backed policy and store wiring, sandbox
+  integration and deployment qualification remain open. The S7 server is a
+  standalone factory only, not a production entrypoint.
 - **Inherited policy and runtime limitations.** The extracted modules keep the
   pinned behavior: address checks operate on literal strings and never resolve
   DNS; only dotted IPv4-mapped IPv6 (`::ffff:a.b.c.d`) is normalized and
@@ -149,6 +190,10 @@ from this slice.
   - the proxy is transport-blind L4 only; it does not inspect or validate inner
     TLS/HTTP, and the audit emitters write one JSON line to `console.log` only —
     no sink, redaction or retention is included.
+  - the server routes on the WHATWG URL pathname only (query strings ignored,
+    trailing slashes significant); `checkReady` is awaited without a timeout and
+    its error detail is never returned to the probe; `close()` destroys sockets
+    instead of draining in-flight requests.
 
 ## Tests
 
@@ -164,4 +209,8 @@ or DNS: `handle-resolver.test.ts` and `allow-list.test.ts` are pure unit tests
 real `net.createServer` echo servers and `http.createServer` proxies on
 `127.0.0.1:0`, exercising ticket auth, allow-list denials, raw byte tunneling,
 revalidation-driven tunnel closure, audit events and the `128`-tunnel cap. All
-listeners and sockets are tracked and closed after each test.
+listeners and sockets are tracked and closed after each test. `server.test.ts`
+starts the combined HTTP/CONNECT listener on `127.0.0.1:0` and covers `/health`,
+`/readyz` (ready, not ready, thrown/rejected/false check), `404`, `405`,
+allowed and denied CONNECT tunnels on the same port, allow-list store
+installation/restoration, bind failures and clean shutdown.

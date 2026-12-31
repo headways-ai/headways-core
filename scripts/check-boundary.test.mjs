@@ -626,10 +626,14 @@ test('accepts only the exact isolated runner slice paths', () => {
   writeFile(root, 'apps/agent-runner/README.md', '# slice\n');
   writeFile(root, 'apps/agent-runner/src/budget.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/budget.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/egress-client.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/egress-client.test.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-broker-protocol.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-broker-protocol.test.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.ts', 'export {};\n');
   writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/permission-client.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/permission-client.test.ts', 'export {};\n');
   assert.equal(runBoundary([root]).status, 0);
   writeFile(root, 'apps/agent-runner/src/extra.ts', 'export {};\n');
   assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
@@ -650,6 +654,8 @@ test('accepts only the exact isolated egress-gateway policy slice paths', () => 
   writeFile(root, 'apps/egress-gateway/src/connect-proxy.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/handle-resolver.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/handle-resolver.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/server.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/server.test.ts', 'export {};\n');
   assert.equal(runBoundary([root]).status, 0);
   writeFile(root, 'apps/egress-gateway/src/extra.ts', 'export {};\n');
   assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
@@ -664,6 +670,7 @@ test('allows only the reviewed Prisma migration paths, not other SQL files', () 
     '20261226140000_organization_cardinality_guard',
     '20261228120000_hosted_identity_adapter',
     '20261229090000_webhook_endpoint_deliveries',
+    '20261231000000_core_connector_egress_catalog',
   ]) {
     writeFile(root, `${migrations}/${name}/migration.sql`, 'CREATE TABLE sample (id integer);\n');
   }
