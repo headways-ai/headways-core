@@ -1,6 +1,20 @@
 export { PrismaClient } from '../generated/prisma/index.js';
 export * from './bootstrap-claim.js';
 export {
+  DEFAULT_BOOTSTRAP_CLAIM_TTL_MS,
+  MAX_BOOTSTRAP_CLAIM_TTL_MS,
+  issueBootstrapClaim,
+  recoverBootstrapClaim,
+} from './bootstrap-issue.js';
+export type {
+  BootstrapClaimIssuanceErrorCode,
+  BootstrapClaimIssuanceInput,
+  IssueBootstrapClaimInput,
+  IssueBootstrapClaimResult,
+  RecoverBootstrapClaimInput,
+  RecoverBootstrapClaimResult,
+} from './bootstrap-issue.js';
+export {
   assertWebhookCredentialConfiguration,
   decryptWebhookEndpointSecret,
   encryptWebhookEndpointSecret,

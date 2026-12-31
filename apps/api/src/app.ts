@@ -8,22 +8,31 @@ import {
   createControlPlaneRoutes,
   createPrismaCapabilitiesReader,
 } from './capabilities.js';
-import type { ControlPlaneApiConfig } from './config.js';
+import {
+  loadWebhookAdminApiConfig,
+  type ControlPlaneApiConfig,
+  type WebhookAdminApiConfig,
+} from './config.js';
 import {
   verifyGoogleControlPlaneIdToken,
   type ControlPlaneIdTokenVerifier,
 } from './control-plane-auth.js';
 import { createHealthRoutes } from './health.js';
+import { createOrgAdminGuard } from './middleware/org-admin.js';
+import { createWebhookAdminRoutes, WEBHOOK_ADMIN_BASE_PATH } from './webhooks/routes.js';
 
 export type CoreApiAppOptions = {
   prisma: PrismaClient;
   controlPlane: ControlPlaneApiConfig;
   verifyWorkloadIdentity?: ControlPlaneIdTokenVerifier;
   bootstrapClaim?: BootstrapClaimApiConfig;
+  webhookAdmin?: WebhookAdminApiConfig;
 };
 
 export function createCoreApiApp(options: CoreApiAppOptions): Hono {
-  const app = new Hono();
+  // Treat trailing slashes as equivalent so `/v1/workspace/webhooks/` matches
+  // the same admin routes as `/v1/workspace/webhooks`.
+  const app = new Hono({ strict: false });
   const reader = createPrismaCapabilitiesReader(options.prisma);
 
   app.route(
@@ -53,6 +62,22 @@ export function createCoreApiApp(options: CoreApiAppOptions): Hono {
     app.route(
       '/v1/bootstrap',
       createBootstrapClaimRoutes({ prisma: options.prisma, config: options.bootstrapClaim }),
+    );
+  }
+
+  const webhookAdmin = options.webhookAdmin ?? loadWebhookAdminApiConfig(process.env);
+  if (webhookAdmin.enabled) {
+    app.route(
+      WEBHOOK_ADMIN_BASE_PATH,
+      createWebhookAdminRoutes({
+        prisma: options.prisma,
+        orgAdmin: createOrgAdminGuard({
+          prisma: options.prisma,
+          baseURL: webhookAdmin.baseURL,
+          secret: webhookAdmin.secret,
+        }),
+        capabilityGate: webhookAdmin.capabilityGate,
+      }),
     );
   }
 

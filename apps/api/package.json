@@ -24,6 +24,8 @@
   "dependencies": {
     "@headways/auth": "workspace:*",
     "@headways/db": "workspace:*",
+    "@headways/url-guard": "workspace:*",
+    "@headways/webhook-emitter": "workspace:*",
     "@hono/node-server": "2.1.9",
     "google-auth-library": "10.7.0",
     "hono": "4.13.19"

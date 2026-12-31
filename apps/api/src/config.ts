@@ -1,3 +1,12 @@
+import { loadBootstrapClaimApiConfig } from './bootstrap/config.js';
+import {
+  CAPABILITY_GATE_DEFAULT_TIMEOUT_MS,
+  CAPABILITY_GATE_MAX_TIMEOUT_MS,
+  CapabilityGateConfigurationError,
+  validateCapabilityGateEndpointUrl,
+  type CapabilityGateConfig,
+} from './capability-gate.js';
+
 export const DEFAULT_CONTROL_PLANE_ORGANIZATION_LIMIT = 100;
 
 export type ControlPlaneApiSender = {
@@ -60,5 +69,91 @@ export function loadControlPlaneApiConfig(
     organizationLimit: limit,
     audience,
     sender: { subject, ...(email ? { email } : {}) },
+  };
+}
+
+export type WebhookAdminApiConfig =
+  | { enabled: false }
+  | {
+      enabled: true;
+      baseURL: string;
+      secret: string;
+      capabilityGate: CapabilityGateConfig;
+    };
+
+export class WebhookAdminApiConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WebhookAdminApiConfigurationError';
+  }
+}
+
+function capabilityGateTimeout(raw: string | undefined): number {
+  if (raw === undefined) return CAPABILITY_GATE_DEFAULT_TIMEOUT_MS;
+  const value = raw.trim();
+  if (!/^\d+$/.test(value)) {
+    throw new CapabilityGateConfigurationError(
+      `CAPABILITY_GATE_TIMEOUT_MS must be an integer between 1 and ${CAPABILITY_GATE_MAX_TIMEOUT_MS}`,
+    );
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (parsed < 1 || parsed > CAPABILITY_GATE_MAX_TIMEOUT_MS) {
+    throw new CapabilityGateConfigurationError(
+      `CAPABILITY_GATE_TIMEOUT_MS must be an integer between 1 and ${CAPABILITY_GATE_MAX_TIMEOUT_MS}`,
+    );
+  }
+  return parsed;
+}
+
+/**
+ * Capability gate configuration is opt-in. An unset or non-`true`
+ * `CAPABILITY_GATE_ENABLED` keeps the OSS default: no out-of-process call and
+ * no network seam, regardless of other supplied values.
+ */
+export function loadCapabilityGateConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): CapabilityGateConfig {
+  if (env.CAPABILITY_GATE_ENABLED !== 'true') return { enabled: false };
+
+  const endpointUrl = trimmed(env.CAPABILITY_GATE_URL);
+  if (!endpointUrl) {
+    throw new CapabilityGateConfigurationError(
+      'CAPABILITY_GATE_URL is required when the capability gate is enabled',
+    );
+  }
+  validateCapabilityGateEndpointUrl(endpointUrl);
+
+  const bearerToken = trimmed(env.CAPABILITY_GATE_BEARER_TOKEN);
+  const timeoutMs = capabilityGateTimeout(env.CAPABILITY_GATE_TIMEOUT_MS);
+  return {
+    enabled: true,
+    endpointUrl,
+    ...(bearerToken ? { bearerToken } : {}),
+    timeoutMs,
+  };
+}
+
+/**
+ * Webhook admin routes are opt-in and reuse the shared stock Web session
+ * configuration (`APP_URL` + `BETTER_AUTH_SECRET`) so the API can verify Web
+ * session cookies locally. Unset or non-`true` `WEBHOOK_ADMIN_API_ENABLED`
+ * returns `{ enabled: false }` without validating or reading other values.
+ */
+export function loadWebhookAdminApiConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): WebhookAdminApiConfig {
+  if (env.WEBHOOK_ADMIN_API_ENABLED !== 'true') return { enabled: false };
+
+  const bootstrap = loadBootstrapClaimApiConfig(env);
+  if (!bootstrap.enabled) {
+    throw new WebhookAdminApiConfigurationError(
+      'APP_URL and BETTER_AUTH_SECRET are required when the webhook admin API is enabled',
+    );
+  }
+  return {
+    enabled: true,
+    baseURL: bootstrap.baseURL,
+    secret: bootstrap.secret,
+    capabilityGate: loadCapabilityGateConfig(env),
   };
 }

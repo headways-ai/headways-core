@@ -642,8 +642,14 @@ test('accepts only the exact isolated egress-gateway policy slice paths', () => 
   writeFile(root, 'apps/egress-gateway/src/agent-run-connector-policy.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/agent-run-limits.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/agent-run-limits.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/allow-list.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/allow-list.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/audit.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/audit.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/connect-proxy.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/connect-proxy.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/handle-resolver.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/handle-resolver.test.ts', 'export {};\n');
   assert.equal(runBoundary([root]).status, 0);
   writeFile(root, 'apps/egress-gateway/src/extra.ts', 'export {};\n');
   assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);

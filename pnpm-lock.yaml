@@ -69,6 +69,12 @@ importers:
       '@headways/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@headways/url-guard':
+        specifier: workspace:*
+        version: link:../../packages/url-guard
+      '@headways/webhook-emitter':
+        specifier: workspace:*
+        version: link:../../packages/webhook-emitter
       '@hono/node-server':
         specifier: 2.1.9
         version: 2.1.9(hono@4.13.19)
