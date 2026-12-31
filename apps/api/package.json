@@ -28,7 +28,7 @@
     "@headways/webhook-emitter": "workspace:*",
     "@hono/node-server": "2.1.9",
     "google-auth-library": "10.7.0",
-    "hono": "4.13.19"
+    "hono": "4.13.26"
   },
   "devDependencies": {
     "@headways/config": "workspace:*",
