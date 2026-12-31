@@ -1,0 +1,10 @@
+{
+  "extends": "@headways/config/tsconfig.lib.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noUncheckedIndexedAccess": false,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,100 @@
+---
+title: DESIGN.md
+description: The Headways visual identity rendered from DESIGN.md, the agent-readable design spec.
+---
+
+This page renders the Headways `DESIGN.md` file, a plain-text design system document that AI coding agents read to generate consistent UI. It follows the [open-source DESIGN.md spec](https://github.com/google-labs-code/design.md) from Google Labs and the format used by [awesome-design-md](https://github.com/VoltAgent/awesome-design-md).
+
+The source file lives at the repo root: [`DESIGN.md`](https://github.com/headways-ai/headways-core/blob/main/DESIGN.md)
+
+---
+
+## Visual Preview
+
+<DesignPreview />
+
+---
+
+## About the Format
+
+DESIGN.md has two layers:
+
+1. **YAML front matter** with machine-readable design tokens (colors, typography, spacing, radius, elevation, components)
+2. **Markdown body** with human-readable design rationale organized into 9 canonical sections
+
+### Sections
+
+| #   | Section                   | What it covers                           |
+| --- | ------------------------- | ---------------------------------------- |
+| 1   | Visual Theme & Atmosphere | Mood, density, design philosophy         |
+| 2   | Color Palette & Roles     | Semantic name, hex, functional role      |
+| 3   | Typography Rules          | Font families, full hierarchy table      |
+| 4   | Component Stylings        | Buttons, cards, inputs with states       |
+| 5   | Layout Principles         | Spacing scale, grid, whitespace          |
+| 6   | Depth & Elevation         | Shadow system, surface hierarchy         |
+| 7   | Do's and Don'ts           | Design guardrails and anti-patterns      |
+| 8   | Responsive Behavior       | Breakpoints, touch targets, collapsing   |
+| 9   | Agent Prompt Guide        | Quick color reference, ready-to-use HTML |
+
+### Token Schema (YAML)
+
+```yaml
+colors:
+  primary: '#1A2615' # Deep forest ink
+  secondary: '#5A7A52' # Muted green
+  accent: '#B4FB6D' # Lime signal
+  neutral: '#F9F7F5' # Warm cream
+
+typography:
+  h1:
+    fontFamily: Denim
+    fontSize: 3rem
+    fontWeight: 600
+    letterSpacing: -0.02em
+
+rounded:
+  sm: 6px
+  md: 8px
+  lg: 12px
+  xl: 16px
+
+elevation:
+  shadow-sm: '0 1px 3px rgba(26,38,21,0.04)'
+  shadow-md: '0 4px 16px rgba(26,38,21,0.06)'
+
+components:
+  button-primary:
+    backgroundColor: '{colors.primary}'
+    textColor: '{colors.accent}'
+    rounded: '{rounded.xl}'
+```
+
+Token references use `{path.to.token}` syntax, allowing components to reference colors and spacing defined elsewhere in the spec.
+
+## CLI Tools
+
+```bash
+# Lint: validate structure, catch broken refs, check WCAG contrast
+npx @google/design.md lint DESIGN.md
+
+# Diff: detect token-level regressions between versions
+npx @google/design.md diff DESIGN.md DESIGN-v2.md
+
+# Generate Tailwind theme from tokens
+npx @google/design.md tailwind DESIGN.md
+```
+
+## How Agents Should Use This
+
+1. **Read `DESIGN.md` at the start of every UI session.** It gives you the complete brand context.
+2. **Use token references, not hardcoded values.** Reference CSS custom properties (`var(--color-ink)`) or DESIGN.md token names.
+3. **Follow the Do's and Don'ts section literally.** These are hard rules, not suggestions.
+4. **When in doubt, check `packages/ui/src/theme.css`.** The CSS file is the source of truth for token values.
+
+## Resources
+
+- [DESIGN.md spec](https://github.com/google-labs-code/design.md) - the open-source format from Google Labs
+- [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) - 69 brand DESIGN.md files for reference
+- [designmd.app](https://designmd.app/en/) - 423 AI-ready design systems with per-agent setup guides
+- [Design Tokens](/design/tokens) - full CSS custom property reference
+- [Guidelines](/design/guidelines) - do's and don'ts in detail

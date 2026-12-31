@@ -3,9 +3,9 @@
 ## Community support
 
 Use the public repository's
-[issue tracker](https://github.com/headways-ai/headways/issues) for reproducible
+[issue tracker](https://github.com/headways-ai/headways-core/issues) for reproducible
 bugs and feature requests, and
-[discussions](https://github.com/headways-ai/headways/discussions) for setup
+[discussions](https://github.com/headways-ai/headways-core/discussions) for setup
 questions and design discussion. Search existing threads first and include the
 version, deployment mode, expected outcome, and a minimal reproduction. Do not
 post secrets or customer content.

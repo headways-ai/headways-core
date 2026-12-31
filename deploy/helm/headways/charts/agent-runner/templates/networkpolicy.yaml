@@ -1,0 +1,33 @@
+{{- if and .Values.enabled .Values.networkPolicy.enabled }}
+{{- $ingressPeers := .Values.networkPolicy.ingressPeers | default (list) }}
+{{- $egressPeers := .Values.networkPolicy.egressPeers | default (list) }}
+{{- include "agent-runner.validateNetworkPolicyPeers" $ingressPeers }}
+{{- include "agent-runner.validateNetworkPolicyPeers" $egressPeers }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agent-runner.fullname" . }}-default-deny
+  labels:
+{{ include "agent-runner.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+{{ include "agent-runner.selectorLabels" . | indent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  {{- if $ingressPeers }}
+  ingress:
+    - from:
+{{ toYaml $ingressPeers | indent 8 }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+  {{- if $egressPeers }}
+  egress:
+    - to:
+{{ toYaml $egressPeers | indent 8 }}
+  {{- else }}
+  egress: []
+  {{- end }}
+{{- end }}

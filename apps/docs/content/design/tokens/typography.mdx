@@ -1,0 +1,86 @@
+---
+title: Typography
+description: Font families, type scale, and typographic conventions for Headways interfaces.
+---
+
+Headways uses two type families for a distinct editorial voice, paired with a monospace family for code. Specimens below render in the actual fonts and print the live token values.
+
+## Font Families
+
+| Role    | Family           | Usage                          |
+| ------- | ---------------- | ------------------------------ |
+| Heading | Denim            | Headlines, nav, labels, CTAs   |
+| Body    | STK Bureau Serif | Body text, descriptions, prose |
+| Code    | JetBrains Mono   | Code blocks, inline code       |
+
+<FontSpecimen token="--font-heading" sample="Build fluency, not dependency" />
+<FontSpecimen token="--font-body" sample="Build fluency, not dependency" />
+<FontSpecimen token="--font-mono" sample="const fluency = await build()" />
+
+<Callout title="Font licensing">
+  Denim and STK Bureau Serif are currently loaded as trial fonts. Production deployment requires
+  commercial licenses.
+</Callout>
+
+## Type Scale
+
+Sizes are tokens (`--text-2xs` through `--text-5xl`), each paired with a `--leading-*` line height. Specimens render at the live size.
+
+<TypeScale
+  rows={[
+    { token: '--text-5xl' },
+    { token: '--text-4xl' },
+    { token: '--text-3xl' },
+    { token: '--text-2xl' },
+    { token: '--text-xl' },
+    { token: '--text-lg' },
+    { token: '--text-base', font: '--font-body' },
+    { token: '--text-sm', font: '--font-body' },
+    { token: '--text-xs' },
+    { token: '--text-2xs' },
+  ]}
+/>
+
+`--text-2xs` (<TokenValue token="--text-2xs" />) is the micro tier for badges, table captions, and menu section labels. It replaces scattered `text-[11px]` arbitrary values; use the `text-2xs` utility.
+
+## Weights
+
+| Token                    | Value                                          | Usage                  |
+| ------------------------ | ---------------------------------------------- | ---------------------- |
+| `--font-weight-light`    | <TokenValue token="--font-weight-light" />     | Large metric values    |
+| `--font-weight-regular`  | <TokenValue token="--font-weight-regular" />   | Body text              |
+| `--font-weight-medium`   | <TokenValue token="--font-weight-medium" />    | Labels, nav items      |
+| `--font-weight-semibold` | <TokenValue token="--font-weight-semibold" />  | Headings, buttons      |
+| `--font-weight-bold`     | <TokenValue token="--font-weight-bold" />      | Strong emphasis        |
+
+## Typography Rules
+
+1. **H1 is reserved for page titles.** One per page, always.
+2. **Body text never goes below 14px.**
+3. **Headings use Denim (sans-serif); body uses Bureau Serif (serif).** Never mix these roles.
+4. **Prose headings** (blog, docs) use weight 400 for a lighter editorial feel.
+5. **Line-height for body text** is always 1.5 or higher.
+6. **Never use more than two font weights** on a single screen.
+
+## Tailwind Utility Classes
+
+The font families are registered as Tailwind utilities:
+
+```tsx
+// Headings
+<h1 className="font-heading text-3xl font-semibold tracking-tight">Page Title</h1>
+
+// Body text
+<p className="font-body text-base leading-relaxed">Body paragraph</p>
+
+// Labels / caps
+<span className="font-heading text-2xs font-semibold tracking-widest uppercase">Label</span>
+
+// Code
+<code className="font-mono text-sm">const x = 1</code>
+```
+
+## Related
+
+- [Design Tokens](/design/tokens) for the architecture
+- [Writing](/design/writing) for copy conventions

@@ -1,0 +1,81 @@
+---
+title: Mirroring and disconnected operation
+description: Run a self-hosted Headways deployment after mirroring its release artifacts and with external network access disabled.
+---
+
+Headways can run without registration, heartbeat, billing, entitlement checks,
+telemetry delivery, or credential exchange with a Headways-operated service.
+The data plane still needs a local Postgres database, object storage, and the
+customer-provided identity, model, email, and connector configuration that your
+workflows use.
+
+## Before you disconnect
+
+1. Record the release manifest digest, core version, schema version, and every
+   image digest from the authorized release.
+2. Mirror every required OCI image and chart into storage under your control.
+   Keep the published digests unchanged. A mirror by tag alone is not enough.
+3. Mirror any optional package or `core-web-build` artifact your deployment
+   needs. A private web composition uses the published build input unchanged
+   and keeps its own output digest.
+4. Configure local or customer-operated endpoints and credentials for your
+   identity provider, model provider, object storage, email, connectors, and
+   observability collector.
+5. Take a backup and test a restore into a separate target before removing the
+   previous network path.
+
+Do not copy Headways production credentials, internal endpoints, customer data,
+or proprietary adapters into your environment.
+
+## Run with egress disabled
+
+After the artifacts are local, disable outbound network access for the data
+plane. The core runtime must continue to provide local sign-in where configured,
+organization administration, knowledge, policies, workflows, agent execution,
+files, audit, backup, and restore. Missing external integrations must be shown
+as unavailable for that capability; they must not disable unrelated work.
+
+If a configured model, connector, email provider, or identity provider cannot
+be reached, the dependent operation fails closed and reports the missing
+dependency. Core authorization does not fall back to another payer, another
+provider, or a Headways-operated credential. A customer-owned connector
+configuration is required for connector use; an absent or disabled connector
+setting is never inferred from history.
+
+## What is not available
+
+Disconnected operation cannot provide an integration for which the deployment
+has no customer-configured replacement. This includes hosted identity,
+managed-model operations, Headways-operated connector applications, and
+managed billing or support operations. Their absence is an expected
+unavailability of that named capability, not a failure of the core baseline.
+
+The deployment does not become a registered managed data plane. It does not
+contact a control-plane provisioning endpoint, claim a placement, send telemetry
+to Headways, or start a hosted trial. It remains a self-hosted or dedicated
+installation in its declared mode.
+
+## Upgrades and recovery
+
+An upgrade requires the mirrored digests for the target release and a compatible
+backup. Verify the release and compatibility records before applying it. Follow
+the migration expand/contract order in the release manifest. A destructive
+cleanup needs the declared compatibility window and a forward corrective
+release path; restoring a live production database is not a rollback strategy.
+
+If an upgrade fails, return to the last compatible local release and its backup
+using the operator's own storage. Keep the failed release's schema expansion
+compatible with the rollback target. After recovery, re-check local identity,
+storage, backup, and queue health before re-enabling customer work.
+
+## Operator checklist
+
+- [ ] All required image and chart digests are present locally and match the
+      release manifest.
+- [ ] Database, object, backup, and restore targets are controlled by the
+      operator.
+- [ ] Local or customer-operated identity and model credentials are configured.
+- [ ] External endpoints are either reachable or reported as unavailable.
+- [ ] A backup has been restored successfully into a test target.
+- [ ] Core sign-in, organization administration, a routine run, file access,
+      audit, and backup work with outbound access disabled.

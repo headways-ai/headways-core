@@ -1,0 +1,57 @@
+---
+title: Notion
+description: Connect Notion so agents can search and read pages and databases, and write pages, rows, and comments with approval.
+---
+
+The Notion connector connects as the member who authorized it. It is a personal connection, used by that member's Personal runs.
+
+## Before You Start
+
+- A Notion account.
+- An organization admin must enable Notion in **Settings → Connectors**.
+- Connect from your personal settings. Notion grants the integration access to the pages and databases you share with it.
+
+## What the Agent Can Do
+
+### Discover and read
+
+| Tool                 | Does                                   |
+| -------------------- | -------------------------------------- |
+| `search`             | Search pages and data sources by title |
+| `get_page`           | Read page metadata and properties      |
+| `get_page_markdown`  | Read a page's body as Markdown         |
+| `get_block_children` | Read a page's body as raw blocks       |
+| `get_database`       | Read a database and its data sources   |
+| `get_data_source`    | Read a data source's property schema   |
+| `query_data_source`  | Query rows in a data source            |
+| `list_users`         | List workspace users                   |
+| `get_comments`       | List the comment discussions on a page |
+
+### Write (all require approval)
+
+| Tool                     | Does                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| `create_page`            | Create a page for a customer or prospect (title only)                 |
+| `create_database_page`   | Create a database row with property values and an optional body       |
+| `update_page_properties` | Update properties, move a page to trash or restore it, or set an icon |
+| `append_content`         | Append Markdown content to a page                                     |
+| `create_database`        | Create a database with a typed schema                                 |
+| `update_data_source`     | Add, rename, or remove properties on a data source                    |
+| `create_comment`         | Comment on a page or reply to a discussion                            |
+| `log_append`             | Append a log entry to a page                                          |
+| `todo`                   | Append a to-do item to a page                                         |
+
+Notion uses the data-sources API (version `2025-09-03`). A database exposes its data sources in `data_sources[]`; use that id for `query_data_source` and `create_database_page`. The agent can read the schema first with `get_database` and `get_data_source`.
+
+## Security Notes
+
+- **Restricted egress.** Requests go through the egress gateway to `api.notion.com`, only on the documented API paths.
+- **Your pages.** The agent acts as the connected member and sees only the pages and databases shared with the integration.
+- **Validated ids.** Page, database, data-source, block, and user ids are validated before they are placed in a request.
+- **Writes are gated.** Every write tool requires approval unless the routine's execution mode allows the write.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, tools, and approvals
+- [Workstreams](/docs/concepts/workstreams) — where Notion-backed work runs
+- [Routines](/docs/concepts/routines) — scheduled work that uses Notion tools

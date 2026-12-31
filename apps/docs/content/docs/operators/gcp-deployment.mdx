@@ -1,0 +1,135 @@
+---
+title: GCP deployment
+description: Deploy, verify, upgrade, and recover a self-hosted Headways installation on Google Cloud.
+---
+
+This guide describes the operator-facing deployment flow for a self-hosted
+installation on a clean Google Cloud project. The public deployment assets in
+this repository are the infrastructure inputs; the
+[installation manifest](https://github.com/headways-ai/headways-core/blob/main/contracts/deployment/v1/installation.schema.json)
+is the contract they consume.
+
+## Prerequisites
+
+Prepare one GCP project, one primary region, an operator workstation, and a
+customer-controlled domain. The operator supplies:
+
+- A Google Cloud project with billing and the required GCP APIs enabled.
+- A private GKE network, Cloud NAT, and a private-service-access Cloud SQL
+  PostgreSQL 16 instance.
+- Artifact Registry, GCS buckets, Secret Manager secret references, and a KMS
+  key for application encryption.
+- A customer-owned OIDC provider or local account configuration.
+- Model, connector, email, and observability credential secret references. Do
+  not place the secret values in the manifest.
+- A domain with DNS control outside the timing window.
+
+The operator must have permission to create the GCP resources, deploy the
+cluster workloads, read the health endpoints, and perform a restore. The shared
+Headways production project is not a reference deployment target.
+
+## Reference acceptance envelope
+
+SC-001, SC-002, and SC-007 timings use this declared envelope:
+
+- **Region and zones:** `us-central1` in `us-central1-a`, `us-central1-b`, and
+  `us-central1-c`.
+- **Topology:** private GKE nodes with Cloud NAT and private-service-access
+  Cloud SQL; the database has no public address.
+- **Capacity:** at least two API, two web, two worker, two PgCat, and three
+  agent-runner replicas after startup. Cloud SQL is PostgreSQL 16,
+  `db-custom-2-8192`, 50 GiB zonal disk, with `max_connections=200`.
+- **Database durability:** daily backup at 03:00 UTC, 30 retained backups,
+  backup location `us`, seven-day WAL retention with point-in-time recovery,
+  and a Sunday 03:00 stable maintenance window.
+- **Quota before the run:** at least 32 vCPU, 128 GiB memory, 600 GiB persistent
+  disk, two static external IPs, one GKE cluster, and one Cloud SQL instance.
+- **Network:** operator-to-region round-trip time at most 150 ms, packet loss at
+  most 0.1%, and at least 20 Mbps to the operator. The installation must reach
+  the GCP control-plane APIs, Artifact Registry, Secret Manager, its configured
+  Git source, and its configured OIDC provider.
+- **Clock exclusions:** third-party approval, DNS registration propagation, and
+  organization security-review delays. Use a pre-delegated authoritative test
+  domain for measured runs.
+
+The clock starts at the first successful Terraform init or Helm invocation and
+stops when every installation health check and the documented baseline smoke
+test pass.
+
+## Installation manifest
+
+Start from [the example manifest](https://github.com/headways-ai/headways-core/blob/main/deploy/examples/gcp/installation.example.yaml).
+Use `self_hosted` or `managed_dedicated` with exactly one organization, or
+`managed_shared` without an organization and without configuring a local
+organization. The mode is fixed for the installation.
+
+Keep secret references in the manifest and supply their values through Secret
+Manager. Validate the redacted input before applying it:
+
+```bash
+pnpm exec tsx deploy/scripts/validate-installation.ts path/to/installation.yaml
+```
+
+The validator prints only a redacted summary and path-bound diagnostics. It
+never prints secret references, endpoint values, or secret values.
+
+## Deploy and bootstrap
+
+1. Apply the reference Terraform composition for the selected project, region,
+   and network. Wait for the GKE cluster, node pool, private Cloud SQL, buckets,
+   and secret references to be ready.
+2. Mirror and pull the published image and chart digests. Do not substitute
+   `latest` tags or rebuild a core image outside the declared private web
+   composition path.
+3. Install the umbrella chart with the operator's values and the validated
+   installation manifest. The database migration runs as an explicit release
+   step within the manifest's declared compatibility window.
+4. For a single-organization installation, create its one bootstrap owner
+   through the single-use claim path. Do not use a hosted signup, a second
+   organization, or the super-admin bootstrap.
+5. Wait for all workload readiness and run the baseline smoke checks.
+
+The bootstrap claim is sensitive. Deliver it only to the authorized owner over
+the operator's secure channel, do not write it to shared logs, and verify that a
+replayed or expired claim is rejected.
+
+## Health and acceptance
+
+Use `/health` and `/health/ready` to verify service and database readiness.
+Then confirm:
+
+- an organization admin can sign in with the configured local or OIDC identity;
+- the owner can administer one organization and create a team;
+- a routine can be configured and run under the organization agent identity;
+- knowledge and file access work under the current organization membership;
+- an audit event is visible;
+- a backup completes and restores into a separate test target; and
+- unavailable external integrations fail only for their named capability.
+
+Record the release manifest digest, source commit, image and chart digests,
+schema migration state, health timestamps, smoke result, and any exception in
+the operator's own record.
+
+## Upgrade and recovery
+
+An upgrade starts from an authorized release manifest and a compatible backup.
+Apply schema expansions before new workloads, roll out the data plane, verify
+health and the baseline journey, and run contract cleanup only after the
+declared compatibility window and a forward corrective release are verified.
+Do not restore a live production database as an upgrade rollback.
+
+On failure, stop the rollout, retain the failed release's evidence, and return
+to the last compatible local release and backup. Re-establish identity, secrets,
+storage, and queue health before re-enabling customer work. A restored archive
+must not revive live credentials, live share tokens, run assignments, or a
+different payer; those require explicit operator action.
+
+## Removal
+
+Before removing an installation, confirm retention and export requirements,
+cancel or drain scheduled work, revoke application credentials and OIDC client
+secrets, and remove DNS records. Delete the workloads, buckets, secrets, and
+private database only after the customer owns or exports the required data.
+Keep the audit and migration record for the declared retention period. Removal
+must not silently remove another organization's data or leave an active
+credential path behind.

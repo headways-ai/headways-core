@@ -4,3 +4,26 @@ description: Public Headways deployment umbrella chart.
 type: application
 version: 0.1.0
 appVersion: '1.0.0'
+
+dependencies:
+  - name: pgcat
+    version: 0.1.0
+    condition: pgcat.enabled
+  - name: ingest
+    version: 0.1.0
+    condition: ingest.enabled
+  - name: api
+    version: 0.1.0
+    condition: api.enabled
+  - name: web
+    version: 0.1.0
+    condition: web.enabled
+  - name: worker
+    version: 0.1.0
+    condition: worker.enabled
+  - name: egress-gateway
+    version: 0.1.0
+    condition: egress-gateway.enabled
+  - name: agent-runner
+    version: 0.1.0
+    condition: agent-runner.enabled

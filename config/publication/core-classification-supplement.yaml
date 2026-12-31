@@ -1,0 +1,19 @@
+version: 1
+scope: headways-core
+# Destination-local exact-path CORE rules for public files that have no rule in
+# the frozen 008 repository-extraction classification. Merge these rules into
+# that classification; this supplement is intentionally exact-path only.
+rules:
+  - id: core-public-notices
+    exact:
+      - LICENSE-MIT
+      - NOTICE
+      - THIRD_PARTY_NOTICES.md
+    class: CORE
+    reason: Public license, attribution, and dependency notice records.
+  - id: core-public-developer-docs
+    exact:
+      - docs/development.md
+      - docs/licensing.md
+    class: CORE
+    reason: Public developer and licensing documentation.

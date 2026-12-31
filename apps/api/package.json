@@ -1,0 +1,41 @@
+{
+  "name": "@headways/api",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/app.ts",
+      "import": "./src/app.ts"
+    }
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "pnpm --filter @headways/db db:generate && tsup",
+    "start": "node --enable-source-maps dist/index.js",
+    "test": "vitest run",
+    "test:acceptance": "node ../../tests/acceptance/core-api-capabilities-runner.mjs --opt-in",
+    "test:artifact": "node ../../tests/acceptance/core-api-artifact-runner.mjs --opt-in",
+    "test:acceptance:bootstrap-claim": "node ../../tests/acceptance/core-bootstrap-claim-runner.mjs --opt-in",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@headways/auth": "workspace:*",
+    "@headways/db": "workspace:*",
+    "@headways/url-guard": "workspace:*",
+    "@headways/webhook-emitter": "workspace:*",
+    "@hono/node-server": "2.1.9",
+    "google-auth-library": "10.7.0",
+    "hono": "4.13.19"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@types/node": "^25.9.2",
+    "tsup": "^8.5.1",
+    "tsx": "4.22.4",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.1"
+  }
+}

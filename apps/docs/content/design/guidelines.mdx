@@ -1,0 +1,79 @@
+---
+title: Guidelines
+description: Do's and don'ts for building consistent Headways interfaces.
+---
+
+Hard rules for maintaining visual consistency across the Headways platform. These apply to all apps in the monorepo and to any AI-generated UI.
+
+## Do's
+
+- **Do** use the ink-on-lime pattern only for the single most important CTA per screen
+- **Do** maintain WCAG AA contrast ratios (4.5:1 for normal text)
+- **Do** use the spacing scale consistently; never invent arbitrary pixel values
+- **Do** keep the editorial serif/sans split: Denim for headings, Bureau Serif for body
+- **Do** reference CSS custom properties (`var(--color-ink)`) instead of hardcoding hex values
+- **Do** use the two-layer token architecture: primitives for raw values, semantics for meaning
+- **Do** test both light and dark modes when building new components
+- **Do** use exactly two weights everywhere: `font-normal` (400, `--font-weight-regular`) for body and `font-semibold` (600, via `--font-weight-strong`) for headings, labels, and any emphasis
+
+## Don'ts
+
+- **Don't** use the lime signal color (`#B4FB6D`) as a background for large areas
+- **Don't** mix serif and sans-serif within the same text block
+- **Don't** use pure black (`#000000`) for text; always use ink (`#1A2615`)
+- **Don't** use pure white (`#FFFFFF`) as the page background; use page (`#F7F7F7`)
+- **Don't** center-align body text; always left-align for readability
+- **Don't** use more than two font weights on a single screen
+- **Don't** apply shadows heavier than `shadow-lg`; the aesthetic is light and airy
+- **Don't** hardcode hex colors in component files; use design tokens
+- **Don't** use `rounded-full` (pills) for buttons; max is `rounded-xl` (16px)
+- **Don't** skip the `@source` directive when adding new apps that consume `@repo/ui`
+
+## Color Usage Rules
+
+| Element          | Color               | Token                     |
+| ---------------- | ------------------- | ------------------------- |
+| Headlines        | Ink `#1A2615`       | `--foreground-default`    |
+| Body text        | Ink Soft `#2D4A26`  | `--foreground-light`      |
+| Captions / meta  | Ink Muted `#5A7A52` | `--foreground-muted`      |
+| Page background  | Page `#F7F7F7`      | `--background-default`    |
+| Card surfaces    | Cream `#F9F7F5`     | `--background-surface-75` |
+| Borders          | Rule `#E5E0D8`      | `--border-default`        |
+| Primary CTA bg   | Ink `#1A2615`       | `--color-ink`             |
+| Primary CTA text | Signal `#B4FB6D`    | `--color-signal`          |
+| Links            | Accent `#4A7E38`    | `--brand-link`            |
+
+## Button Hierarchy
+
+One primary CTA per screen. Everything else is secondary or ghost.
+
+| Variant         | Background     | Text           | When to use               |
+| --------------- | -------------- | -------------- | ------------------------- |
+| `brand`         | Signal (green) | Ink (dark)     | Primary filled action     |
+| `brand-dark`    | Ink (dark)     | Signal (green) | Dark filled (login, hero) |
+| `brand-outline` | Transparent    | Ink            | Secondary actions         |
+| `outline`       | Transparent    | Foreground     | Tertiary actions          |
+| `ghost`         | Transparent    | Foreground     | Inline/icon actions       |
+| `destructive`   | Red            | White          | Delete/danger actions     |
+
+## Spacing Conventions
+
+| Context                  | Token | Value  |
+| ------------------------ | ----- | ------ |
+| Inline element gaps      | `sm`  | `8px`  |
+| Component padding        | `md`  | `16px` |
+| Card padding             | `lg`  | `24px` |
+| Section internal padding | `xl`  | `32px` |
+| Section separators       | `2xl` | `48px` |
+| Page section spacing     | `3xl` | `64px` |
+| Hero / feature spacing   | `4xl` | `96px` |
+
+## Radius Conventions
+
+| Element             | Token  | Value    |
+| ------------------- | ------ | -------- |
+| Badges, tags        | `sm`   | `6px`    |
+| Buttons, inputs     | `md`   | `6-8px`  |
+| Cards               | `lg`   | `12px`   |
+| Feature cards, CTAs | `xl`   | `16px`   |
+| Avatars, pills      | `full` | `9999px` |

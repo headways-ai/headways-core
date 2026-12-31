@@ -1,0 +1,59 @@
+---
+title: Skills
+description: Reusable instructions your agents run — versioned, reviewable, and owned by your team.
+---
+
+A skill is a reusable package of instructions for a repeatable task. It tells the agent how to do the work, what files and tools it needs, and what it is allowed to read, write, or send. Skills live in a library, are versioned, and can be used from a workstream or a routine.
+
+A skill defines _how_ a task is done. A [routine](/docs/concepts/routines) defines _when_ it runs, which skills and connections it uses, and where the result lands.
+
+## What is in a skill
+
+- **Instructions.** The skill body: the steps, constraints, examples, and output the agent should follow.
+- **Supporting files.** Scripts, references, templates, and other files the instructions point to.
+- **Connections.** The connectors the skill needs (for example Slack or Salesforce). The agent can use only connectors the organization has enabled and the run can access.
+- **Capabilities.** What the skill reads, writes, and calls outside the workspace, and whether it can send without a human confirmation.
+- **Owner and collaborators.** Every skill has an owner. In the Personal workspace, other people can be given Owner, Editor, Commenter, or Viewer access. In the Organization workspace, every organization admin can manage organization skills.
+
+## Using a skill
+
+- In a workstream, type `/` in the composer to bring in a published skill for that run.
+- A routine selects the skills it runs. A routine can use more than one skill.
+- Open a skill from the Skills library to see its instructions, content, connections, security review, and version history.
+
+## Authoring a skill
+
+You can create and edit skills in three ways:
+
+- **With the agent.** Choose **Add skill** in the Skills library, or **Edit with agent** on an existing skill. Headways starts a workstream in skill-building mode; the agent interviews you, proposes the instructions, files, connections, and capabilities, and saves a draft for you to review.
+- **Manually.** Choose **Edit manually** to change the instructions, files, connections, and capabilities in the editor.
+- **From the CLI.** Use `headways skills new`, `headways skills import`, and `headways skills push` to scaffold or import a skill and push a draft, then review and publish it in the web app.
+
+## Review and publish
+
+A skill version moves through these states:
+
+1. **Draft** — your working copy. Drafts are visible to their author.
+2. **In review** — an editor who is not the owner submits a draft for review. Reviewers see the change on a review page, can comment inline, and can approve or reject it.
+3. **Published** — the owner publishes the version, directly or after an approval. Published versions are what runs use.
+4. **Archived** — remove the skill from the library without losing its history.
+
+The skill owner can publish directly. Other editors can save drafts and request review. Every publish creates a new version; the version history shows what changed and lets the owner restore an earlier version.
+
+## Visibility and sharing
+
+In the Personal workspace, a skill is either **Public** (anyone in the organization can find and use it) or **Private** (only the owner can find and use it). The owner can change this.
+
+Skills in the Organization workspace run under the organization's identity and stay in that workspace. Organization admins manage them together; they are not copied to Personal.
+
+## Safety
+
+The **Security** view summarizes the skill's declared capabilities: how many reads, writes, and external calls it has, and whether it can send without a human confirmation. Reviewers see the declared capabilities before a version is published, and they travel with the published version.
+
+## Related
+
+- [Workspaces](/docs/concepts/workspaces) — public and private skills in Personal; organization skills in Organization
+- [Workstreams](/docs/concepts/workstreams) — where a skill runs
+- [Routines](/docs/concepts/routines) — saved configurations that run skills repeatedly
+- [Knowledge Graph](/docs/concepts/knowledge-graph) — context a skill can read
+- [Connectors](/docs/concepts/connectors) — tools a skill can use

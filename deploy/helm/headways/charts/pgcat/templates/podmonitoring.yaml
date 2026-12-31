@@ -1,0 +1,15 @@
+{{- if .Values.pgcat.enablePrometheusExporter }}
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: {{ include "pgcat.fullname" . }}
+  labels:
+{{ include "pgcat.labels" . | indent 4 }}
+spec:
+  selector:
+    matchLabels:
+{{ include "pgcat.selectorLabels" . | indent 6 }}
+  endpoints:
+    - port: metrics
+      interval: 30s
+{{- end }}

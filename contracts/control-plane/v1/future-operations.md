@@ -2,12 +2,13 @@
 
 **Status: reserved contract. These operations are not implemented in v1.**
 
-This document defines the v1 semantics for the reserved operations named in
-`specs/008-open-source-platform/contracts/control-plane-api.md`: upgrade,
-organization lifecycle suspension, recovery, retirement, retention, export
-availability, support access, and verified deletion. The public contract path is
+This document defines the v1 semantics for the reserved operations in the
+control-plane contract: upgrade, organization lifecycle suspension, recovery,
+retirement, retention, export availability, support access, and verified
+deletion. Their request and state shapes are in
+[`openapi.json`](./openapi.json). The public contract path is
 `/internal/control-plane/v1`; all common authentication, transport, redaction,
-idempotency, and error rules from that contract apply.
+idempotency, and error rules from the control-plane contract apply.
 
 The existing per-organization **execution emergency stop** is an implemented,
 separate authority. It is not organization lifecycle suspension and is not

@@ -1,0 +1,82 @@
+---
+title: Charts
+description: The categorical chart palette and styling rules for data visualization.
+---
+
+Charts use a dedicated six-color categorical palette plus the same semantic tokens as everything else for axes, grids, and tooltips. There is no shared chart component in `packages/ui` yet; until one lands, build charts directly with these tokens so a future component inherits correct styling for free.
+
+## Series palette
+
+Six categorical colors, assigned in order. Each theme defines its own set: light mode uses deep, saturated hues that hold 3:1 against the paper canvas; dark mode uses bright variants anchored on the lime brand. The swatches below are live.
+
+<ChartPalette />
+
+Assign `--chart-1` to the primary series, `--chart-2` to the comparison series, and continue in order. Skipping around the palette breaks cross-chart consistency.
+
+```tsx
+<Line dataKey="completed" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+<Line dataKey="target" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
+```
+
+## Single-series charts
+
+A chart with one series uses the brand color, not the palette. Sparklines and single-metric trend lines read as part of the brand surface.
+
+```tsx
+<Line dataKey="value" stroke="var(--brand-default)" strokeWidth={2} dot={false} />
+```
+
+## Styling reference
+
+Every non-series element uses semantic tokens.
+
+| Element          | Token / class                          |
+| ---------------- | -------------------------------------- |
+| Axis ticks       | `var(--foreground-lighter)`, 11px      |
+| Axis lines       | hidden (`axisLine={false}`)            |
+| Grid lines       | `var(--border-muted)`, horizontal only |
+| Tooltip surface  | `bg-overlay border-border rounded-lg`  |
+| Tooltip text     | `text-foreground text-xs`              |
+| Empty state text | `text-foreground-muted`                |
+| Loading skeleton | `bg-muted animate-pulse`               |
+
+<TokenDemo>
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'flex-end',
+      gap: 'var(--spacing-sm)',
+      height: '96px',
+    }}
+  >
+    {[40, 64, 28, 80, 52, 92].map((h, i) => (
+      <div
+        key={i}
+        style={{
+          width: '40px',
+          height: `${h}%`,
+          background: `var(--chart-${i + 1})`,
+          borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0',
+        }}
+      />
+    ))}
+  </div>
+</TokenDemo>
+
+## Accessibility
+
+1. **Never hue alone.** Series get direct labels or a legend; the palette is hue-separated but color-blind users still need text.
+2. **Tooltips are not the only data access.** Pair charts with a table or summary when the numbers matter.
+3. **Respect reduced motion.** Disable entry animations when `prefers-reduced-motion` is set.
+
+## Rules
+
+1. Use `var(--chart-n)` references in chart configs, never literal colors.
+2. Keep chart heights on the spacing grid (160px, 240px, 320px).
+3. One y-axis per chart. If two series need different scales, use two charts.
+
+## Related
+
+- [Metric Cards](/design/metrics) for single-KPI display
+- [Color Usage](/design/colors) for the full token vocabulary
+- [Accessibility](/design/accessibility) for the color-channel rules

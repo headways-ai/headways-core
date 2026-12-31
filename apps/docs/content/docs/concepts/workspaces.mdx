@@ -1,0 +1,60 @@
+---
+title: Workspaces
+description: Personal is available on every plan. The Organization workspace is Enterprise-only, for organization owners and admins.
+---
+
+Headways separates work into two workspaces: **Personal** and **Organization**. Both contain the same main pages — Workstreams, Routines, Knowledge Base, and Skills — but they hold separate work and authorize agents differently.
+
+<Callout title="Enterprise only">
+  The Organization workspace is available only to owners and admins of Enterprise organizations.
+  Teams-plan organizations have the Personal workspace only.
+</Callout>
+
+The selector at the top of the sidebar switches organizations. The menu on your profile at the bottom of the sidebar switches between Personal and Organization.
+
+## Personal workspace
+
+The Personal workspace is where agents act on your behalf.
+
+- Every member has one, on every plan, and it is the default workspace.
+- It holds your workstreams, routines, and skills. You can keep work private or share it with other people.
+- Runs use your identity and your own connections to other tools.
+- Skills and routines can be shared with the organization. Public routines can be adopted by teammates, who then run them under their own account.
+- If an Organization routine needs your answer, a temporary entry appears in your Workstreams list. It opens the Organization thread where you can answer the pending card. It is not a copy of the workstream, and it does not give you access to the Organization workspace.
+
+## Organization workspace
+
+The Organization workspace is where agents act for the organization.
+
+- It is available only on the **Enterprise** plan, to organization owners and admins. Teams-plan organizations have the Personal workspace only.
+- Organization workstreams, routines, and skills are separate from Personal ones. A resource belongs to one workspace; there is no copy or move between them.
+- Runs use one shared organization agent identity and organization credits. They do not use the identity, connections, or credits of the person who started them.
+- Every organization admin can open, edit, and publish organization resources. Organization workstreams, routines, and skills do not have per-resource collaborator lists. Routine run access follows thread participation.
+- The workspace is for people in the browser. CLI, API keys, and external triggers do not have access to it. Members of the organization can still start an organization routine from a share link or a bound Slack or Teams channel; that gives them the conversation thread, not access to the workspace.
+
+## What is shared
+
+- **Knowledge bases** are shared across the organization. They are not copied per workspace; your access comes from your knowledge-base role. See [Knowledge Graph](/docs/concepts/knowledge-graph).
+- **Connections** are not shared between workspaces. Personal runs use the connections you made; Organization runs use the organization's connections. See [Connectors](/docs/concepts/connectors).
+
+## Settings and admin
+
+The **Settings** entry at the bottom of the sidebar follows the workspace.
+
+- In Personal, it opens your account settings and personal preferences, including your own connectors.
+- In Organization, it opens the organization's admin settings: members, teams, SSO, billing, connectors, data sync, and analytics.
+- For a Teams-plan organization, the **Admin** entry stays in Personal and the Organization option is not offered.
+
+## Access boundaries
+
+- Being an organization admin does not give you access to another person's Personal workspace.
+- Sharing a workstream, skill, or routine from Personal does not move it into Organization.
+- Starting an organization routine from a share link does not make the routine yours or add it to Personal.
+
+## Related
+
+- [Workstreams](/docs/concepts/workstreams) — what work lives in each workspace
+- [Skills](/docs/concepts/skills) — public and private skills in Personal; organization skills in Organization
+- [Knowledge Graph](/docs/concepts/knowledge-graph) — the knowledge bases both workspaces use
+- [Routines](/docs/concepts/routines) — personal routines, organization routines, and share links
+- [Connectors](/docs/concepts/connectors) — personal connections and organization connections

@@ -5,12 +5,13 @@ import { createRequire } from 'node:module';
 import { posix, resolve } from 'node:path';
 
 const rootFiles = new Set(
-  `.dockerignore .gitignore .helmignore .prettierignore .prettierrc
-  .terraformignore .vscode/settings.json CODE_OF_CONDUCT.md CONTRIBUTING.md DESIGN.md
-  GLOSSARY.md GOVERNANCE.md SECURITY.md SUPPORT.md TRADEMARKS.md package.json
+  `.dockerignore .github/workflows/ci.yml .gitignore .helmignore .prettierignore .prettierrc
+  .terraformignore .vscode/settings.json AGENTS.md CODE_OF_CONDUCT.md CONTRIBUTING.md
+  CONVENTIONS.md DESIGN.md GLOSSARY.md GOVERNANCE.md LICENSE LICENSE-MIT NOTICE README.md
+  SECURITY.md SUPPORT.md THIRD_PARTY_NOTICES.md TRADEMARKS.md package.json
   pnpm-lock.yaml pnpm-workspace.yaml turbo.json`.split(/\s+/),
 );
-const rootDirs = new Set(['contracts', 'deploy', 'packages', 'scripts', 'tests']);
+const rootDirs = new Set(['config', 'contracts', 'deploy', 'docs', 'packages', 'scripts', 'tests']);
 const generated = new Set(
   `.git .cache .next .pnpm-store .react-router .turbo build coverage dist
   node_modules out storybook-static target`.split(/\s+/),
@@ -22,19 +23,175 @@ const dependencySections = [
   'optionalDependencies',
   'peerDependencies',
 ];
-const workspaceManifest = /^packages\/[^/]+\/package\.json$/;
+const workspaceManifest =
+  /^(?:packages\/[^/]+|apps\/(?:api|docs|ingest|web|worker))\/package\.json$/;
+const workspacePatterns = new Set([
+  'packages/*',
+  'apps/api',
+  'apps/docs',
+  'apps/ingest',
+  'apps/web',
+  'apps/worker',
+]);
+const appPrefixes = ['apps/docs/'];
+const appFiles = new Set([
+  'apps/agent-runner/README.md',
+  'apps/agent-runner/src/budget.ts',
+  'apps/agent-runner/src/budget.test.ts',
+  'apps/agent-runner/src/egress-client.ts',
+  'apps/agent-runner/src/egress-client.test.ts',
+  'apps/agent-runner/src/open-broker-protocol.ts',
+  'apps/agent-runner/src/open-broker-protocol.test.ts',
+  'apps/agent-runner/src/open-runner-tool-turn.ts',
+  'apps/agent-runner/src/open-runner-tool-turn.test.ts',
+  'apps/agent-runner/src/permission-client.ts',
+  'apps/agent-runner/src/permission-client.test.ts',
+  'apps/api/Dockerfile',
+  'apps/api/README.md',
+  'apps/api/eslint.config.mjs',
+  'apps/api/package.json',
+  'apps/api/src/app.ts',
+  'apps/api/src/bootstrap/claim.ts',
+  'apps/api/src/bootstrap/config.ts',
+  'apps/api/src/capabilities.ts',
+  'apps/api/src/capability-gate.ts',
+  'apps/api/src/config.ts',
+  'apps/api/src/control-plane-auth.ts',
+  'apps/api/src/health.ts',
+  'apps/api/src/identity/config.ts',
+  'apps/api/src/identity/routes.ts',
+  'apps/api/src/index.ts',
+  'apps/api/src/middleware/org-admin.ts',
+  'apps/api/src/otel/routes.ts',
+  'apps/api/src/runs/funding.ts',
+  'apps/api/src/runs/routes.ts',
+  'apps/api/src/webhooks/routes.ts',
+  'apps/api/test/capabilities.test.ts',
+  'apps/api/test/capability-gate.test.ts',
+  'apps/api/test/config.test.ts',
+  'apps/api/test/control-plane-auth.test.ts',
+  'apps/api/test/health.test.ts',
+  'apps/api/test/identity-routes.test.ts',
+  'apps/api/test/otel-routes.test.ts',
+  'apps/api/test/runs-routes.test.ts',
+  'apps/api/test/webhooks-routes.test.ts',
+  'apps/api/tsconfig.json',
+  'apps/api/tsup.config.ts',
+  'apps/api/vitest.config.ts',
+  'apps/egress-gateway/Dockerfile',
+  'apps/egress-gateway/README.md',
+  'apps/egress-gateway/src/agent-run-connector-policy.ts',
+  'apps/egress-gateway/src/agent-run-connector-policy.test.ts',
+  'apps/egress-gateway/src/agent-run-limits.ts',
+  'apps/egress-gateway/src/agent-run-limits.test.ts',
+  'apps/egress-gateway/src/allow-list.ts',
+  'apps/egress-gateway/src/allow-list.test.ts',
+  'apps/egress-gateway/src/audit.ts',
+  'apps/egress-gateway/src/audit.test.ts',
+  'apps/egress-gateway/src/connect-proxy.ts',
+  'apps/egress-gateway/src/connect-proxy.test.ts',
+  'apps/egress-gateway/src/forward.ts',
+  'apps/egress-gateway/src/forward.test.ts',
+  'apps/egress-gateway/src/handle-resolver.ts',
+  'apps/egress-gateway/src/handle-resolver.test.ts',
+  'apps/egress-gateway/src/server.ts',
+  'apps/egress-gateway/src/server.test.ts',
+  'apps/ingest/Dockerfile',
+  'apps/ingest/README.md',
+  'apps/ingest/eslint.config.mjs',
+  'apps/ingest/package.json',
+  'apps/ingest/src/index.ts',
+  'apps/ingest/src/normalizer/chatgpt.ts',
+  'apps/ingest/src/normalizer/claude.ts',
+  'apps/ingest/src/normalizer/index.ts',
+  'apps/ingest/src/server.ts',
+  'apps/ingest/tests/unit/connectors/anthropic.test.ts',
+  'apps/ingest/tests/unit/connectors/openai.test.ts',
+  'apps/ingest/tests/unit/normalizer-dispatch.test.ts',
+  'apps/ingest/tests/unit/normalizer.test.ts',
+  'apps/ingest/tests/unit/server.test.ts',
+  'apps/ingest/tsconfig.json',
+  'apps/ingest/vitest.config.ts',
+  'apps/web/Dockerfile',
+  'apps/web/app/root.tsx',
+  'apps/web/app/routes.ts',
+  'apps/web/app/routes/_index.tsx',
+  'apps/web/app/routes/api.auth.$.tsx',
+  'apps/web/app/routes/bootstrap.tsx',
+  'apps/web/app/routes/health.tsx',
+  'apps/web/app/routes/login.tsx',
+  'apps/web/app/routes/logout.tsx',
+  'apps/web/app/routes/settings.otel.tsx',
+  'apps/web/app/routes/settings.webhooks.tsx',
+  'apps/web/app/routes/settings.workspace.tsx',
+  'apps/web/eslint.config.mjs',
+  'apps/web/package.json',
+  'apps/web/react-router.config.ts',
+  'apps/web/server/app.js',
+  'apps/web/server/auth.server.ts',
+  'apps/web/server/env.server.ts',
+  'apps/web/server/index.js',
+  'apps/web/server/session.server.ts',
+  'apps/web/tsconfig.json',
+  'apps/web/vite.config.ts',
+  'apps/worker/Dockerfile',
+  'apps/worker/README.md',
+  'apps/worker/eslint.config.mjs',
+  'apps/worker/package.json',
+  'apps/worker/src/index.ts',
+  'apps/worker/src/otel-drain.ts',
+  'apps/worker/src/scheduler.ts',
+  'apps/worker/src/webhook-credentials.ts',
+  'apps/worker/src/webhook-delivery.ts',
+  'apps/worker/test/scheduler.test.ts',
+  'apps/worker/tsconfig.json',
+  'apps/worker/tsup.config.ts',
+  'apps/worker/vitest.config.ts',
+]);
 const restrictedName =
   /^(?:\.env(?:\.|$)|\.npmrc$|\.yarnrc(?:\.|$)|\.pnpmfile\.|\.netrc$|\.pypirc$|\.git-credentials$|\.gitmodules$|\.htpasswd$|(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.|$)|authorized_keys$|values.*prod.*\.ya?ml$|(?:credentials|service[-_]?account|secrets?).*\.(?:json|ya?ml|toml|ini|conf|txt)$)|kubeconfig|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate(?:\..*)?|tfplan|tfvars(?:\.json)?|sqlite3?|db|sql|dump|bak|mdb|env)$/i;
 const registryKey = /registry(?:url|server|host)?$|registries$/i;
 const privateScope = /^@headways-[a-z0-9-]+\//i;
 const packageSpecifier = /^(@[^/@]+\/[^/@]+|[^/@]+)(?:@(.+))?$/;
 const helmValues = 'deploy/helm/headways/values.yaml';
+const reviewedTemplateKinds = new Map([
+  ['deploy/helm/headways/charts/api/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/agent-runner/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/egress-gateway/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/web/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/worker/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/pgcat/templates/secret-config.yaml', 'Secret'],
+  ['deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml', 'ServiceAccount'],
+  ['deploy/helm/headways/charts/ingest/templates/serviceaccount.yaml', 'ServiceAccount'],
+]);
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function restrictedPath(path) {
+function reviewedTemplate(path, root) {
+  const kind = reviewedTemplateKinds.get(path);
+  if (kind === undefined) return false;
+  try {
+    const content = readFileSync(resolve(root, path), 'utf8');
+    return content.includes('{{') && new RegExp(`^kind:\\s*${kind}\\s*$`, 'm').test(content);
+  } catch {
+    return false;
+  }
+}
+
+const reviewedMigrationPaths = new Set([
+  'packages/db/prisma/migrations/20261225000000_core_database_baseline/migration.sql',
+  'packages/db/prisma/migrations/20261226090000_installation_bootstrap_claims/migration.sql',
+  'packages/db/prisma/migrations/20261226140000_organization_cardinality_guard/migration.sql',
+  'packages/db/prisma/migrations/20261228120000_hosted_identity_adapter/migration.sql',
+  'packages/db/prisma/migrations/20261229090000_webhook_endpoint_deliveries/migration.sql',
+  'packages/db/prisma/migrations/20261231000000_core_connector_egress_catalog/migration.sql',
+  'packages/db/prisma/migrations/20261231060000_core_otel_export_config/migration.sql',
+]);
+
+function restrictedPath(path, root) {
+  if (reviewedMigrationPaths.has(path) || reviewedTemplate(path, root)) return false;
   return (
     path.split('/').includes('.terraform') ||
     restrictedName.test(posix.basename(path)) ||
@@ -65,7 +222,7 @@ function repositoryPaths(root) {
   function walk(dir = '') {
     for (const entry of readdirSync(resolve(root, dir), { withFileTypes: true })) {
       const path = dir ? `${dir}/${entry.name}` : entry.name;
-      if (restrictedPath(path)) paths.add(path);
+      if (restrictedPath(path, root)) paths.add(path);
       else if (generated.has(entry.name) || entry.name === '.DS_Store') continue;
       else if (entry.isDirectory()) walk(path);
       else if (!fromGit) paths.add(path);
@@ -105,8 +262,16 @@ function inspect(root, parseYaml) {
       if (error.code === 'ENOENT') continue;
       throw error;
     }
-    if (restrictedPath(path)) add('RESTRICTED_PATH', path);
-    else if (!(rootFiles.has(path) || (path.includes('/') && rootDirs.has(path.split('/')[0])))) {
+    if (restrictedPath(path, root)) add('RESTRICTED_PATH', path);
+    else if (
+      !(
+        rootFiles.has(path) ||
+        (path.includes('/') &&
+          (rootDirs.has(path.split('/')[0]) ||
+            appFiles.has(path) ||
+            appPrefixes.some((prefix) => path.startsWith(prefix))))
+      )
+    ) {
       add('PATH_OUT_OF_SEED_SCOPE', path);
     }
     if (stat.isSymbolicLink()) add('SYMLINK_NOT_ALLOWED', path);
@@ -144,8 +309,10 @@ function inspect(root, parseYaml) {
     registries(path, workspace);
     if (
       !Array.isArray(workspace.packages) ||
-      workspace.packages.length !== 1 ||
-      workspace.packages[0] !== 'packages/*'
+      workspace.packages.length === 0 ||
+      new Set(workspace.packages).size !== workspace.packages.length ||
+      !workspace.packages.includes('packages/*') ||
+      !workspace.packages.every((entry) => workspacePatterns.has(entry))
     ) {
       add('WORKSPACE_PATTERN_OUT_OF_SCOPE', path);
     }
@@ -287,7 +454,17 @@ function inspect(root, parseYaml) {
     )
       continue;
     const document = config(path, false);
-    if (path === helmValues && isObject(document)) settings(path, document, ['deploymentMode']);
+    if (path === helmValues && isObject(document)) {
+      const optionalCharts = ['pgcat', 'ingest', 'api', 'web'];
+      settings(path, document, ['deploymentMode', ...optionalCharts]);
+      for (const name of optionalCharts) {
+        if (document[name] !== undefined) {
+          const value = document[name];
+          if (!isObject(value) || Object.keys(value).length !== 1 || value.enabled !== false)
+            add('RESTRICTED_SETTING', path);
+        }
+      }
+    }
     registries(path, document);
   }
   return {

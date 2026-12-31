@@ -1,0 +1,430 @@
+@import 'tailwindcss';
+@import '@repo/ui/theme.css';
+
+/* dark: utilities must follow the ThemeProvider's .dark class, not the OS
+   media query — otherwise the logo swap (and any dark: style) ignores the
+   in-app toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Scan @repo/ui components so Tailwind generates their utility classes */
+@source '../../../packages/ui/src';
+
+/* The licensed Denim and STK Bureau Serif webfonts are not distributed in
+   this seed. theme.css keeps those families first with its sans-serif and
+   Georgia fallback stacks, so the docs render with semantic fallbacks. */
+
+@theme inline {
+  /* Two-weight rule: product UI renders at exactly two weights: Regular
+     (400) and Strong (600). font-normal and font-semibold are the only
+     weight utilities; they resolve to the theme.css tokens. font-semibold
+     maps through the --font-weight-strong alias because a same-name var()
+     self-reference here emits a circular :root declaration that unsets the
+     weight. */
+  --font-weight-normal: var(--font-weight-regular);
+  --font-weight-semibold: var(--font-weight-strong);
+  --font-sans: var(--font-heading);
+  --font-display: var(--font-body);
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --default-font-family: var(--font-heading);
+
+  /* Micro type tier (11px) — replaces scattered text-[11px]. Size only;
+     line-height stays inherited like the arbitrary value it replaces.
+     Literal (not var()) because the theme.css token shares this name. */
+  --text-2xs: 0.6875rem;
+
+  /* Chrome height — the top bar and the sidebar's logo cell MUST stay the
+     same height; h-topbar makes that contract structural. */
+  --spacing-topbar: 3.5rem;
+  /* Point at the *aliased* tokens (--primary, --primary-foreground, etc.)
+     defined in theme.css's :root and .dark blocks, NOT directly at the
+     underlying brand/foreground scales, so dark-mode overrides cascade.
+     Mapping `--color-primary-foreground` straight to `--foreground-default`
+     skips the .dark override and produces white-on-lime buttons (1.17:1
+     contrast) in dark mode. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  /* Design-system utility mappings: expose theme.css semantic tokens as Tailwind utilities */
+  --color-surface-75: var(--background-surface-75);
+  --color-surface-100: var(--background-surface-100);
+  --color-surface-200: var(--background-surface-200);
+  --color-surface-300: var(--background-surface-300);
+  --color-surface-400: var(--background-surface-400);
+  --color-dash-sidebar: var(--background-dash-sidebar);
+  --color-dash-canvas: var(--background-dash-canvas);
+  --color-overlay: var(--background-overlay);
+  --color-scrim: var(--background-scrim);
+  --color-foreground-default: var(--foreground-default);
+  --color-foreground-light: var(--foreground-light);
+  --color-foreground-lighter: var(--foreground-lighter);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-contrast: var(--foreground-contrast);
+  --color-brand: var(--brand-default);
+  --color-brand-default: var(--brand-default);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-link: var(--brand-link);
+  --color-border-default: var(--border-default);
+  --color-border-muted: var(--border-muted);
+  --color-border-strong: var(--border-strong);
+  --color-border-stronger: var(--border-stronger);
+  --color-border-control: var(--border-control);
+  --color-border-button: var(--border-button);
+
+  /* Status semantic tokens (mapped to underlying scales so dark/light cascade). */
+  --color-warning: var(--warning-default);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-200: var(--warning-200);
+  --color-warning-300: var(--warning-300);
+  --color-info: var(--info-default);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-200: var(--info-200);
+  --color-info-300: var(--info-300);
+  --color-destructive-200: var(--destructive-200);
+  --color-destructive-300: var(--destructive-300);
+
+  /* Overlay surfaces for floating UI + hover states. */
+  --color-overlay-hover: var(--background-overlay-hover);
+  --color-card-hover: var(--background-card-hover);
+  --color-selection: var(--background-selection);
+
+  /* Accordion grow/shrink, timed to the trigger chevron's 300ms rotation. */
+  --animate-accordion-down: accordion-down 300ms ease-in-out;
+  --animate-accordion-up: accordion-up 300ms ease-in-out;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+}
+
+/* Tailwind v4 ships with `border-color: currentColor` as the default for the
+   bare `border` utility. That bleeds the text color into separators and renders
+   visible white edges in dark mode. Pin the default to our semantic border
+   token so every `border` / `divide` utility resolves to it unless a component
+   explicitly overrides. (Same idiom the reference platform relies on.) */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border-default);
+  }
+
+  /* Tailwind v4 preflight sets buttons to cursor: default — restore the
+     pointer affordance on every enabled interactive control. */
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='button']:not(:disabled),
+  input[type='reset']:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+body {
+  background: var(--background-default);
+  color: var(--foreground-default);
+  /* Chrome (nav, topbar, UI) is Denim; prose opts into STK Bureau via .docs-body. */
+  font-family: var(--font-heading);
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Heading elements use the heading font. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+/* ─── Scrollbars (both modes) ─── */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ─── Docs prose: markdown content styling ─── */
+
+.docs-body {
+  color: var(--foreground-default);
+  font-family: var(--font-body);
+  line-height: 1.75;
+  font-size: 1rem;
+}
+
+/* Reset prose inheritance inside component previews */
+.docs-body .not-prose {
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Components own their typography; don't let the .docs-body heading styles bleed
+   into rendered examples. Without this, the Accordion trigger (a semantic <h3>)
+   inherits the 2rem/0.5rem heading margins and its padding reads uneven. */
+.docs-body .not-prose :where(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* Headings: Denim font */
+.docs-body h1 {
+  font-size: 1.875rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.025em;
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+  line-height: 1.2;
+}
+
+.docs-body h2 {
+  font-size: 1.375rem;
+  font-weight: var(--font-weight-semibold);
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-default);
+  line-height: 1.3;
+}
+
+.docs-body h3 {
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-semibold);
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.4;
+}
+
+.docs-body h4 {
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Paragraphs — prose only; never restyle text inside component previews */
+.docs-body p:not(.not-prose *) {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: var(--foreground-light);
+}
+
+/* Links */
+.docs-body :not(.not-prose) > a {
+  color: var(--brand-link, var(--brand-default));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-default);
+  transition: text-decoration-color 0.15s;
+}
+
+.docs-body :not(.not-prose) > a:hover {
+  text-decoration-color: var(--brand-default);
+}
+
+/* Lists */
+.docs-body ul,
+.docs-body ol {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+}
+
+.docs-body li {
+  margin-bottom: 0.375rem;
+  color: var(--foreground-light);
+}
+
+.docs-body li::marker {
+  color: var(--foreground-muted);
+}
+
+.docs-body ul {
+  list-style-type: disc;
+}
+
+.docs-body ol {
+  list-style-type: decimal;
+}
+
+/* Strong / emphasis */
+.docs-body strong {
+  font-weight: var(--font-weight-semibold);
+  color: var(--foreground-default);
+}
+
+/* Code: inline */
+.docs-body code:not(pre code) {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.8125rem;
+  background: var(--background-surface-200);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  font-weight: var(--font-weight-regular);
+}
+
+/* Code: blocks */
+.docs-body pre {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  background: var(--background-surface-100);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+}
+
+.docs-body pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* CodeBlock owns its single-container chrome; strip the prose pre/code box
+   so it doesn't render a container inside a container. */
+.docs-body [data-slot='code-block'] pre,
+.docs-body [data-slot='code-block'] code {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* Shiki syntax highlighting (fumadocs-core rehypeCode, defaultColor: false).
+   Token colors arrive as --shiki-light / --shiki-dark CSS variables on each
+   span; without these rules code blocks render monochrome. Block background
+   stays on our surface tokens above (shiki emits no direct colors). */
+.docs-body .shiki span {
+  color: var(--shiki-light);
+}
+
+[data-theme='dark'] .docs-body .shiki span {
+  color: var(--shiki-dark);
+}
+
+/* Tables */
+/* Markdown tables only — :not(.not-prose *) keeps these off live component
+   previews so rendered components show their own styling, not prose styling. */
+.docs-body table:not(.not-prose *) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.docs-body thead th:not(.not-prose *) {
+  text-align: left;
+  font-weight: var(--font-weight-semibold);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid var(--border-default);
+}
+
+.docs-body tbody td:not(.not-prose *) {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border-muted);
+  color: var(--foreground-light);
+  vertical-align: top;
+}
+
+.docs-body tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Blockquotes */
+.docs-body blockquote {
+  border-left: 3px solid var(--brand-default);
+  padding-left: 1rem;
+  margin: 1.5rem 0;
+  color: var(--foreground-light);
+  font-style: normal;
+}
+
+/* Horizontal rules */
+.docs-body hr {
+  border: none;
+  border-top: 1px solid var(--border-default);
+  margin: 2rem 0;
+}
+
+/* Images */
+.docs-body img {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-muted);
+  max-width: 100%;
+  margin: 1.5rem 0;
+}
+
+/* First child: no top margin */
+.docs-body > :first-child {
+  margin-top: 0;
+}
+
+/* docs-body headings ride the heading font */
+.docs-body h1,
+.docs-body h2,
+.docs-body h3,
+.docs-body h4 {
+  font-family: var(--font-heading);
+}
+
+/* Dark mode: brighter body grey
+   Default --foreground-light in dark mode is too dim for long-form serif
+   text. Lift body / list / table cell / blockquote a notch. The
+   :not(.not-prose *) guards keep this off live component previews. Light mode
+   is left at --foreground-light so its semantic mapping isn't disturbed. */
+.dark .docs-body p:not(.not-prose *),
+.dark .docs-body li:not(.not-prose *),
+.dark .docs-body tbody td:not(.not-prose *),
+.dark .docs-body blockquote:not(.not-prose *) {
+  color: hsl(0deg 0% 85.9%);
+}

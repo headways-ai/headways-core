@@ -1,0 +1,80 @@
+---
+title: Architecture
+description: How the Headways core runtime, data stores, and extension boundaries fit together.
+---
+
+This page describes the target architecture of the Headways core runtime.
+The initial public seed contains the shared packages, contracts, and reference
+deployment assets; the service applications are being extracted into this
+repository.
+
+Headways is a multi-service TypeScript monorepo. People use the web app or
+messaging surfaces; the API and worker execute durable work; the agent runner
+is isolated per run; connector traffic leaves through an egress gateway.
+
+## Core services
+
+| Service               | Responsibility                                                         |
+| --------------------- | ---------------------------------------------------------------------- |
+| `apps/web`            | React Router SSR product app and operator-facing settings              |
+| `apps/api`            | Hono API for browser clients, CLI, desktop, and integrations           |
+| `apps/worker`         | Durable DBOS workflows, retries, schedules, and outbox delivery        |
+| `apps/agent-runner`   | Isolated run sandbox for model and tool execution                      |
+| `apps/egress-gateway` | Authorized connector egress proxy                                      |
+| `packages/db`         | Prisma schema, migrations, organization scope, and shared data helpers |
+
+Postgres 16 holds relational metadata. SpiceDB holds authorization
+relationships. GCS holds workspace files and artifacts. The web app calls
+Prisma directly; the API is not a backend-for-frontend for web pages.
+
+## Request and authorization flow
+
+1. A person signs in through the web app or an approved identity provider.
+2. The session or API key resolves the caller and the target organization.
+3. Organization membership, role, and any specialized authorization check run
+   before content is read.
+4. API routes record the authorized action in the audit seam.
+5. The worker claims durable work with a lease and retries it idempotently.
+6. The runner receives a run-scoped assignment and provider credential. It never
+   receives a reusable hosted provider key.
+7. Connector traffic leaves through the egress gateway, which enforces the
+   organization's policy and its current configuration.
+
+## Deployment modes
+
+The installation manifest fixes one mode:
+
+- `self_hosted` — one operator-run organization.
+- `managed_dedicated` — one organization on a separately managed data plane.
+- `managed_shared` — a managed data plane with multiple isolated organizations.
+
+Only `managed_shared` exposes the internal control-plane provisioning contract,
+and that contract is disabled by default. The installation mode is not an
+ordinary runtime setting and cannot be changed by a normal deployment.
+
+## Extension boundary
+
+The OSS core provides a compile-time UI extension manifest whose default is
+empty. A licensed private composition may supply a declared extension route,
+navigation entry, or settings panel through the published manifest. This is a
+separate image with its own digest; it does not patch core files, override core
+dependencies, or add private imports to the core source tree.
+
+External adapters are separate deployed services that use versioned public
+contracts. They cannot widen core authorization or replace the core's tenant,
+approval, budget, audit, or execution safeguards. Removing an extension or
+adapter restores the stock core behavior. See
+[Commercial capabilities in OSS](/docs/extensions/commercial-boundary).
+
+## Content boundary
+
+Control-plane and fleet metadata describe organizations, operations, and
+outcomes. They do not contain prompts, documents, files, messages, connector
+credentials, or provider keys. Customer content stays in the data plane and is
+available only through the organization's current authorization checks.
+
+## Related
+
+- [Development and validation](/docs/contributing/development)
+- [Workspaces](/docs/concepts/workspaces)
+- [Connectors](/docs/concepts/connectors)

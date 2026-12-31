@@ -1,0 +1,69 @@
+---
+title: Routines
+description: Repeatable work your agents run on a schedule, from a source change, or when someone starts it.
+---
+
+A routine is a saved configuration for repeatable work. It says what the agent should do, which skills and connections it may use, which knowledge it can read, and when it should run. A routine's runs land in a workstream, with the conversation, files, and decisions kept together.
+
+A [skill](/docs/concepts/skills) defines how a task is done; a routine defines when and how often it runs, with which skills and access.
+
+## What a routine defines
+
+- **Instructions.** The starting prompt and the system instruction for each run.
+- **Skills.** One or more skills the run may use.
+- **Connectors.** The connectors the run may use, each with its own permission level.
+- **Knowledge.** Knowledge bases, or folders from them, that the run can read.
+- **Triggers.** When the routine runs: on a schedule, when a synced source changes, or when someone starts it.
+- **Execution and approval.** How writes are handled and where approval requests go: a Slack DM or the workstream.
+- **Completion criteria.** For source-triggered routines, what must be true before a run is considered done.
+
+## How a routine starts
+
+A routine has one firing mode:
+
+- **On a schedule.** Runs on a recurring schedule in a chosen time zone.
+- **On source change.** Runs when an item in a selected data-sync source matches the routine's filters.
+- **When someone starts it.** Runs when someone opens a share link or starts it from a connected messaging channel.
+
+You can also start a published routine with **Run now**. An external system can start a published Personal routine through the Headways API with an organization API key and a JSON payload; the payload becomes part of the run's starting context.
+
+## What happens on a run
+
+- Every start creates a thread for the run. The conversation, files, and approvals stay with it.
+- Runs use the published version of the routine and the skill versions it uses when the run starts. An edit does not change a run already in progress.
+- A run can pause for a person: an approval for a connector write, an answer to a question, or a plan review. The run resumes on the same workstream.
+- In the Personal workspace, a run acts as the person it runs for — the routine's owner, or a teammate who adopted the routine.
+- In the Organization workspace, a run acts as the organization's shared identity and uses the organization's connections. The person who started a run is recorded, but the run does not inherit that person's own credentials.
+
+## Personal and Organization routines
+
+- **Personal.** A routine is yours. You can share it with the organization; a public routine can be adopted by teammates, who then run it under their own account. You can also make a routine private.
+- **Organization.** A routine belongs to the Organization workspace and every organization admin can manage it. A routine with a schedule or a watched source runs as a _job_: it follows the published task and accepts only answers to pending cards. A routine with neither runs as a _conversation_ when someone starts it, so authorized participants can follow up and change the goal within the routine's configured access.
+
+## Approvals and permissions
+
+- **Execution mode** sets write behavior: Ask approval per change, Autonomous, Read-only, or Per connector. Per connector sets each connector's own level: read-only, requires approval, or always allowed.
+- **Approval channel** is where a routine asks for approval: a Slack DM or the workstream.
+- **Run access** is separate from configuration access. Run collaborators can see and act on a routine's run threads; configuration collaborators can edit the routine. Run access never grants routine management.
+- **Share links** let a member start a published routine from a URL. They can be enabled, paused, renamed, regenerated, or revoked, and they never grant access to the routine's configuration.
+
+## Source-triggered routines
+
+A routine can have one or more source watchers. Each watcher selects data-sync pipelines and optional filters:
+
+- **Structured conditions** compare fields in the synced item.
+- **Semantic relevance** scores the item against a written query and a threshold.
+
+You can dry-run a filter against sample items before publishing it. A source-triggered routine needs completion criteria; a run is successful only when the criteria hold and the agent reports completion. A changed item starts a new run for its latest revision, and revisions wait for an earlier run of the same routine on the same item to finish. When a watcher is first enabled, it evaluates only the latest retained revision of each existing item, then watches future changes.
+
+## Versions and review
+
+Routines are versioned like skills. Changes are saved as a draft; the owner (or an organization admin) publishes a version, and other editors can request review. A run uses the latest published version when it starts; a run already in progress keeps the version it started with. The version history shows changes and lets the owner restore an earlier version.
+
+## Related
+
+- [Workspaces](/docs/concepts/workspaces) — where Personal and Organization routines live
+- [Workstreams](/docs/concepts/workstreams) — where a routine's runs land
+- [Skills](/docs/concepts/skills) — the instructions a routine runs
+- [Knowledge Graph](/docs/concepts/knowledge-graph) — context a routine can read
+- [Connectors](/docs/concepts/connectors) — tools a routine can use and sources it can watch

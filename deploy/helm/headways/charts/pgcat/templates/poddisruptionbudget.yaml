@@ -1,0 +1,15 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pgcat.fullname" . }}
+  labels:
+{{ include "pgcat.labels" . | indent 4 }}
+spec:
+  # PgCat is the cluster's only path to Postgres. Without a budget a single
+  # drain (node upgrade, autoscaler scale-down) may evict both replicas at
+  # once, which removes the DB path outright instead of queueing callers the
+  # way a rolling restart does.
+  minAvailable: 1
+  selector:
+    matchLabels:
+{{ include "pgcat.selectorLabels" . | indent 6 }}

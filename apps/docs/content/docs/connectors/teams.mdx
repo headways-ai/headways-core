@@ -1,0 +1,49 @@
+---
+title: Microsoft Teams
+description: Connect Microsoft Teams so agents can read chats and channels and send messages with approval, and install the organization Teams app for messaging.
+---
+
+Microsoft Teams has two connections:
+
+- **Personal connection:** acts as the member, using a work or school Microsoft account. It gives agents tools for chats, teams, and channels.
+- **Organization Microsoft Teams app:** a bot installed in the organization's Teams tenant for messaging. It is not an agent tool.
+
+## Before You Start
+
+- A Microsoft **work or school** account. Personal Microsoft accounts cannot connect to Teams.
+- An organization admin must enable Teams in **Settings → Connectors**.
+- Reading channel messages with the personal connection requires an organization admin to allow `ChannelMessage.Read.All` for the connection. Without that scope, `channel_messages_list` is not available.
+
+## Personal Connection
+
+| Tool                      | Does                                             | Approval     |
+| ------------------------- | ------------------------------------------------ | ------------ |
+| `chats_list`              | List the member's chats                          | Not required |
+| `chat_messages_list`      | Read messages in a chat the member belongs to    | Not required |
+| `chat_message_send`       | Send a message to a chat                         | Required     |
+| `teams_and_channels_list` | List the teams the member belongs to             | Not required |
+| `channels_list`           | List the channels in a team                      | Not required |
+| `channel_messages_list`   | Read messages in a channel the member belongs to | Not required |
+| `channel_message_send`    | Send a message to a channel                      | Required     |
+
+The personal connection uses Microsoft Graph with delegated scopes. `channel_messages_list` is the only tool that depends on an admin-granted scope.
+
+## Organization Teams App
+
+The organization Teams app is a shared bot installation. It sends and receives messages in bound channels and personal chats. The app's permissions are `identity` and `messageTeamMembers`; it has no Graph read permissions and does not add agent tools.
+
+An organization admin installs the app under **Settings → Messaging** and binds a Teams channel to a published routine. A job routine's result thread is a messaging surface: replies do not steer the job.
+
+## Security Notes
+
+- **Restricted egress.** Requests go through the egress gateway to `graph.microsoft.com`, only on the chat, team, and channel paths.
+- **Credentials stay out of the run.** Microsoft tokens are injected at the egress boundary; agents do not receive them.
+- **Writes are gated.** Sending a chat or channel message requires approval unless the routine's execution mode allows the write.
+- **Admin-gated reads.** Reading channel messages requires `ChannelMessage.Read.All`, which an organization admin must allow.
+- **Work accounts only.** Teams uses Microsoft's organization authority and rejects personal Microsoft accounts.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, tools, and approvals
+- [Routines](/docs/concepts/routines) — routines can post to and start from Teams
+- [Workstreams](/docs/concepts/workstreams) — where routine and agent work lives

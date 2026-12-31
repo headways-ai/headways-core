@@ -1,0 +1,196 @@
+---
+title: Components
+description: Interactive showcase of every component in the Headways design system.
+---
+
+The Headways component library is built on [shadcn/ui](https://ui.shadcn.com) primitives, customized with the Headways token system. Components live in `packages/ui` and are shared across all apps in the monorepo.
+
+Every component page follows the same template: import statement, live examples with code, pixel size specs, props tables and accessibility notes.
+
+## Installation
+
+Components are available via the `@repo/ui` workspace package, one export per component:
+
+```tsx
+import { Button } from '@repo/ui/button';
+import { Card, CardHeader, CardTitle, CardContent } from '@repo/ui/card';
+```
+
+## Available Components
+
+### Actions
+
+<Cards>
+  <Card title="Button" href="/design/components/button">
+    Primary action component with semantic variants and a shared size scale.
+  </Card>
+  <Card title="Dropdown Menu" href="/design/components/dropdown-menu">
+    Action menu with items, separators, checkboxes and submenus.
+  </Card>
+  <Card title="Page Action Bar" href="/design/components/page-action-bar">
+    Sticky top bar for page-level context and actions.
+  </Card>
+</Cards>
+
+### Forms
+
+<Cards>
+  <Card title="Input" href="/design/components/input">
+    Single-line text field.
+  </Card>
+  <Card title="Naked Input" href="/design/components/naked-input">
+    Borderless inline-edit field for renaming in place.
+  </Card>
+  <Card title="Textarea" href="/design/components/textarea">
+    Multi-line text field.
+  </Card>
+  <Card title="Label" href="/design/components/label">
+    Accessible caption for form controls.
+  </Card>
+  <Card title="Checkbox" href="/design/components/checkbox">
+    Binary choice control.
+  </Card>
+  <Card title="Radio Group" href="/design/components/radio-group">
+    Single choice among visible options.
+  </Card>
+  <Card title="Switch" href="/design/components/switch">
+    Toggle for settings that apply immediately.
+  </Card>
+  <Card title="Select" href="/design/components/select">
+    Dropdown picker for one option from a list.
+  </Card>
+  <Card title="Toggle" href="/design/components/toggle">
+    Two-state button that stays pressed.
+  </Card>
+</Cards>
+
+### Display
+
+<Cards>
+  <Card title="Card" href="/design/components/card">
+    Bordered surface that groups related content.
+  </Card>
+  <Card title="Table" href="/design/components/table">
+    Styled semantic table for tabular data.
+  </Card>
+  <Card title="Metric Card" href="/design/components/metric-card">
+    Dashboard stat tile with value, differential and sparkline.
+  </Card>
+  <Card title="Badge" href="/design/components/badge">
+    Compact label for statuses, counts and categories.
+  </Card>
+  <Card title="Avatar" href="/design/components/avatar">
+    Identity image with fallback initials, badges and groups.
+  </Card>
+  <Card title="Separator" href="/design/components/separator">
+    Thin rule that divides content.
+  </Card>
+  <Card title="Skeleton" href="/design/components/skeleton">
+    Animated placeholder for loading content.
+  </Card>
+</Cards>
+
+### Feedback
+
+<Cards>
+  <Card title="Alert" href="/design/components/alert">
+    Inline callout for contextual status messages.
+  </Card>
+  <Card title="Progress" href="/design/components/progress">
+    Determinate progress bar.
+  </Card>
+  <Card title="Toast" href="/design/components/toast">
+    Transient toast notifications.
+  </Card>
+  <Card title="Empty State" href="/design/components/empty-state">
+    Placeholder for views with no content yet.
+  </Card>
+  <Card title="Tooltip" href="/design/components/tooltip">
+    Hover and focus hint for controls.
+  </Card>
+</Cards>
+
+### Navigation
+
+<Cards>
+  <Card title="Tabs" href="/design/components/tabs">
+    Switch between related panels in place.
+  </Card>
+  <Card title="Page Tabs" href="/design/components/page-tabs">
+    Top-level section switcher for page headers.
+  </Card>
+  <Card title="Breadcrumbs" href="/design/components/breadcrumbs">
+    Hierarchical location trail.
+  </Card>
+</Cards>
+
+### Overlay
+
+<Cards>
+  <Card title="Dialog" href="/design/components/dialog">
+    Modal window for focused tasks.
+  </Card>
+  <Card title="Confirm Dialog" href="/design/components/confirm-dialog">
+    Preconfigured yes/no confirmation dialog.
+  </Card>
+  <Card title="Drawer" href="/design/components/drawer">
+    Panel that slides in from a screen edge.
+  </Card>
+  <Card title="Popover" href="/design/components/popover">
+    Floating non-modal panel anchored to a trigger.
+  </Card>
+</Cards>
+
+### Layout
+
+<Cards>
+  <Card title="Accordion" href="/design/components/accordion">
+    Vertically stacked disclosure sections.
+  </Card>
+  <Card title="Scroll Area" href="/design/components/scroll-area">
+    Custom-styled scroll container.
+  </Card>
+</Cards>
+
+### Comments
+
+Anchored commenting, shared by knowledge base pages, skill reviews and routine reviews.
+
+<Cards>
+  <Card title="Comment Highlight" href="/design/components/comment-highlight">
+    The mark over a commented passage, and the control that opens its thread.
+  </Card>
+  <Card title="Comment Rail" href="/design/components/comment-rail">
+    The column of threads beside the text, each pinned to its passage.
+  </Card>
+  <Card title="Comment Thread Card" href="/design/components/comment-thread-card">
+    One thread: entries by author, state badges, and a composer when open.
+  </Card>
+  <Card title="Comment Composer" href="/design/components/comment-composer">
+    The box someone writes a comment or a reply in.
+  </Card>
+  <Card title="Comment Mention Picker" href="/design/components/comment-mention-picker">
+    The people offered while typing an @ mention.
+  </Card>
+  <Card title="Selection Actions" href="/design/components/selection-actions">
+    The pill beside selected text: comment on it, edit its source.
+  </Card>
+</Cards>
+
+### Charts
+
+<Cards>
+  <Card title="Bar Chart" href="/design/components/bar-chart">
+    Card-wrapped bar chart for categorical comparisons.
+  </Card>
+  <Card title="Line Chart" href="/design/components/line-chart">
+    Card-wrapped line chart for trends over time.
+  </Card>
+  <Card title="Logs Bar Chart" href="/design/components/logs-bar-chart">
+    Stacked status histogram for log volume.
+  </Card>
+</Cards>
+
+## Architecture
+
+Each component is exported individually via the `package.json` exports map in `packages/ui`, enabling tree-shaking and explicit imports. Tokens live in `theme.css`; the `cn()` merge utility lives in `utils.ts`.

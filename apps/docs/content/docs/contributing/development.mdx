@@ -1,0 +1,105 @@
+---
+title: Development and validation
+description: Set up the Headways core workspace, run the validation suite, and contribute a change.
+---
+
+## Prerequisites
+
+- Node.js 22
+- pnpm 10.30.2 (the repository declares its package-manager version in `package.json`)
+- OpenTofu 1.11 or newer for the Terraform validation
+
+## Setup
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+```
+
+The committed lockfile is the dependency graph. A fresh install needs only
+public npm packages.
+
+## Validation
+
+```bash
+pnpm build
+pnpm type-check
+pnpm lint
+pnpm test
+pnpm boundary:check
+pnpm license:check
+```
+
+`pnpm test` stops at the first failing task. For the full recursive result:
+
+```bash
+pnpm -r --no-bail --workspace-concurrency=1 test
+```
+
+Two package tests read schema files from `packages/db`, which is not part of the
+public seed yet: `packages/agent-permission/src/kb-schema.test.ts`,
+`packages/agent-permission/src/connection-consumers.test.ts`, and
+`packages/deployment-mode/src/installation.test.ts`. They fail with `ENOENT`
+until that package is added. The tests are kept as written.
+
+Focused runs:
+
+```bash
+pnpm exec vitest run tests/contracts tests/acceptance
+pnpm exec vitest run deploy/tests/helm-render.test.ts deploy/tests/installation-example.test.ts deploy/tests/recovery-scripts.test.ts deploy/tests/smoke-runner.test.ts
+pnpm --filter @headways/url-guard test
+```
+
+Terraform checks:
+
+```bash
+tofu fmt -check -recursive deploy/terraform/gcp
+tofu -chdir=deploy/terraform/gcp/reference init -backend=false
+tofu -chdir=deploy/terraform/gcp/reference validate
+```
+
+## Repository checks
+
+`pnpm boundary:check` validates the workspace scope, dependency sources, and
+restricted paths and settings. `pnpm boundary:test` runs its command-level
+tests. `pnpm license:check` validates the license and notice files, the
+per-manifest license field, and declared assets; `pnpm license:test` runs its
+tests. The checks need the installed `yaml` dependency and fail closed without
+it.
+
+## Change flow
+
+1. Create a branch from the current default branch.
+2. Add or update focused tests with the implementation.
+3. Keep commits atomic and run the relevant checks before opening a pull
+   request.
+4. Do not commit directly to `main` and do not merge a pull request yourself.
+5. Describe compatibility, migration, rollback, and any remaining transition
+   debt in the change.
+
+Repository conventions live in [`AGENTS.md`](https://github.com/headways-ai/headways-core/blob/main/AGENTS.md)
+and [`CONVENTIONS.md`](https://github.com/headways-ai/headways-core/blob/main/CONVENTIONS.md).
+Local workflow details are in [`docs/development.md`](https://github.com/headways-ai/headways-core/blob/main/docs/development.md).
+
+## Extending the UI
+
+UI extensions use the compile-time manifest described in
+[Architecture](/docs/contributing/architecture). Extension routes stay under
+`/settings/extensions/<extensionId>`, and navigation and settings entries are
+composed from the same manifest. The stock OSS manifest is empty. Private
+source changes belong in a separate composition workspace, not in core files.
+
+## Database changes
+
+- Add an additive Prisma migration and keep existing columns compatible during
+  an expand step.
+- Add a contract cleanup only after the compatibility window and rollback
+  requirements are satisfied.
+- New organization-owned tables must have an ownership-registry entry and RLS
+  policy.
+
+## Documentation changes
+
+Docs are MDX pages under `apps/docs/content/docs/`. Add the page to the nearest
+`meta.json` so it appears in navigation, and use the public contracts and
+extension boundaries as the source of truth.

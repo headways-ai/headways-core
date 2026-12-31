@@ -1,0 +1,80 @@
+---
+title: Connectors
+description: Permissioned connections between Headways and the other tools your team uses — for agent tools, data sync, and messaging.
+---
+
+Connectors are how Headways reaches other systems. A connector is a configured, permissioned connection to an external service such as Gmail, Slack, Google Drive, Notion, Salesforce, or a remote MCP server.
+
+Headways uses connectors for three kinds of work:
+
+- **Agent tools.** A run can read from and, when allowed, write to a connected system. The tools a run sees come from the connectors it can use.
+- **Data sync.** A data-sync pipeline copies selected records or documents from a source into Headways on a schedule. Source-triggered routines watch these items, and runs with the source-document tools can read them.
+- **Messaging.** Organization Slack and Microsoft Teams installations deliver routine results and notifications, and let members start or answer routine work.
+
+## Connection identities
+
+Every connection carries one identity:
+
+- **Personal connection.** Acts as the member who connected it. It is used by that member's Personal runs and is scoped to that member's own access in the source.
+- **Organization connection.** Acts for the organization. Organization workspace runs, data-sync pipelines, and messaging installations use organization connections. Admins provision these; members do not see the credential.
+
+A run uses connections from its own workspace only. An Organization run never falls back to a person's connection, and a Personal run never uses an organization connection. A routine uses the connections configured for it. If a required connection is missing or unusable, the run reports a blocker rather than switching to another connection.
+
+## The connector catalog
+
+Headways ships a catalog that includes:
+
+- **First-party connectors** for Gmail, Google Drive, Google Calendar, Slack, Microsoft Teams, Outlook, SharePoint, Notion, Salesforce, and Granola.
+- **Remote MCP connectors** such as Linear, Asana, Atlassian (Jira and Confluence), HubSpot, GitHub, and Datadog, plus a larger catalog of MCP servers.
+
+The catalog grows independently of your organization. Your organization's admins enable the connectors your team may use, and members can connect only connectors their organization has enabled.
+
+## Admin controls
+
+Organization admins manage connectors under **Settings → Connectors** and **Settings → Data sync**. They can:
+
+- enable or disable a connector for the organization;
+- choose or supply the credentials an identity needs;
+- set a scope ceiling that limits what members can grant;
+- see connection health, relink a connection, and respond to scope drift;
+- create and manage data-sync pipelines.
+
+Members connect their own accounts under their personal settings. The organization's shared connections are provisioned by admins and stay invisible to members.
+
+## Permissions and approvals
+
+- Connector calls are limited to the tools the run's connection and permission manifest allow. A connector the run cannot use is not offered.
+- Reads run without interruption. Writes follow the run's policy: interactive work asks for approval; a routine's execution mode decides — read-only, ask approval per change, autonomous, or per connector.
+- When a write needs approval, the run pauses and asks in the workstream or in the configured approval channel.
+- An approval is recorded, and the write executes through the connection the run was admitted with, not the responder's own account.
+
+## Data sync
+
+Data-sync pipelines are organization-level. Each pipeline:
+
+- uses an organization connection.
+- selects a scope in the source, such as a Salesforce query, a SharePoint library, or a Granola workspace.
+- runs on a cadence and keeps synced items current within its retention window.
+- grants read access through a permission-container folder, using the same role model as knowledge bases.
+- can be watched by routines, which filter items with structured conditions or semantic relevance.
+
+A pipeline is separate from agent tools. Its synced items become available to routines that watch it and to runs that are allowed to read them.
+
+## Connector reference
+
+- [Granola](/docs/connectors/granola)
+- [Gmail](/docs/connectors/gmail)
+- [Google Calendar](/docs/connectors/google-calendar)
+- [Microsoft Teams](/docs/connectors/teams)
+- [Slack](/docs/connectors/slack)
+- [Notion](/docs/connectors/notion)
+- [SharePoint](/docs/connectors/sharepoint)
+- [Salesforce](/docs/connectors/salesforce)
+
+## Related
+
+- [Workspaces](/docs/concepts/workspaces) — personal and organization connections
+- [Workstreams](/docs/concepts/workstreams) — where connector-backed work runs
+- [Skills](/docs/concepts/skills) — what declares the connections it needs
+- [Knowledge Graph](/docs/concepts/knowledge-graph) — knowledge bases that data sync can feed
+- [Routines](/docs/concepts/routines) — what runs on a source change

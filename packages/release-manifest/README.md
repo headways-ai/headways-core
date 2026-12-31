@@ -6,7 +6,8 @@ built-in cryptography.
 
 The published JSON Schema lives at
 [`contracts/release/v1/release-manifest.schema.json`](../../contracts/release/v1/release-manifest.schema.json).
-The normative contract is [`specs/008-open-source-platform/contracts/release-manifest.md`](../../specs/008-open-source-platform/contracts/release-manifest.md).
+[`src/schema.ts`](./src/schema.ts) and [`src/verify.ts`](./src/verify.ts) define
+and enforce the v1 validation rules.
 
 ## Manifest body
 

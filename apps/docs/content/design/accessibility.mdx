@@ -1,0 +1,72 @@
+---
+title: Accessibility
+description: Contrast tiers, focus states, keyboard support, and text alternatives.
+---
+
+Accessibility is built into the token system rather than bolted on per component. If you use semantic tokens and the patterns on this page, WCAG 2.1 AA compliance mostly follows for free.
+
+## Contrast tiers
+
+Color contrast is solved inside the token scales, not by adjusting colors ad hoc. Each tier is pre-verified against both the paper canvas and white cards in light mode, and against the dark surfaces in dark mode.
+
+| Need                            | Token                    | Target |
+| ------------------------------- | ------------------------ | ------ |
+| Body text                       | `--foreground-default`   | 4.5:1  |
+| Secondary text                  | `--foreground-light`     | 4.5:1  |
+| Body-size brand text            | `--brand-600`            | 4.5:1  |
+| Inline warning text             | `--warning-foreground`   | 4.5:1  |
+| Large text, fills, accents      | `--brand-default`        | 3:1    |
+| UI component boundaries         | `--border-control`       | 3:1    |
+| Focus indicators                | `--brand-500` (`--ring`) | 3:1    |
+
+<Callout title="Never shift hue to fix contrast">
+  The brand hue is non-negotiable. Contrast problems are solved by picking the right tier within
+  the scale (brand-500 for components, brand-600 for text), never by inventing a new color.
+</Callout>
+
+## Focus states
+
+Every interactive element shows a visible focus ring on keyboard focus. Use `focus-visible` so mouse clicks stay clean, and the ring token so contrast holds in both themes.
+
+```tsx
+className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+```
+
+`--ring` points at `--brand-500`, which passes 3:1 on both the canvas and card surfaces. Inputs additionally swap their boundary to `--border-control-focus` on focus.
+
+## Keyboard support
+
+1. **Everything reachable.** Any action a mouse can take, Tab and Enter/Space can take.
+2. **Logical order.** DOM order matches visual order; no positive `tabindex`.
+3. **Escape closes.** Dialogs, popovers, and menus all close on Escape and return focus to the trigger.
+4. **Skip repeated chrome.** Long navigation gets a skip link to the main content.
+
+## Text alternatives
+
+| Scenario              | Implementation                              |
+| --------------------- | ------------------------------------------- |
+| Decorative icon       | `aria-hidden="true"`                        |
+| Icon-only button      | `aria-label="..."` on the button            |
+| Decorative image      | `alt=""`                                    |
+| Visually hidden label | `className="sr-only"` on a span             |
+| Loading state         | `aria-busy="true"` on the container         |
+| Live region (toast)   | `role="status"` or `aria-live="polite"`     |
+
+## Color is never the only channel
+
+Status must be readable without perceiving hue. Pair every color signal with an icon, label, or position change. The chart palette (`--chart-1` through `--chart-6`) is sequenced for hue separation, but series still get direct labels or a legend.
+
+## Reduced motion
+
+Respect `prefers-reduced-motion`. The shared hook lives in `packages/ui/src/use-prefers-reduced-motion.ts`; gate any non-essential animation behind it, and keep essential transitions at `--duration-fast`.
+
+```tsx
+const reduced = usePrefersReducedMotion();
+return <div className={reduced ? '' : 'animate-in fade-in'} />;
+```
+
+## Related
+
+- [Color Usage](/design/colors) for the contrast-tiered scales
+- [Icons](/design/icons) for icon labeling rules
+- [Writing](/design/writing) for plain-language guidance

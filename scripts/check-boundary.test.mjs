@@ -278,6 +278,61 @@ test('rejects workspace patterns and package manifests outside the seed scope', 
   ]);
 });
 
+test('accepts the Core web auth workspace without allowing unrelated web files', () => {
+  const root = createFixture();
+  writeFile(root, 'pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n  - 'apps/web'\n");
+  writeFile(
+    root,
+    'pnpm-lock.yaml',
+    lockfileText().replace('importers:\n', 'importers:\n  apps/web: {}\n'),
+  );
+  writeFile(root, 'apps/web/package.json', '{"name":"@fixture/web","private":true}\n');
+  writeFile(root, 'apps/web/app/routes/api.auth.$.tsx', 'export {};\n');
+  writeFile(root, 'apps/web/app/routes/health.tsx', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(root, 'apps/web/app/routes/extra.tsx', 'export {};\n');
+  const report = assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+  assert.deepEqual(pathsFor(report, 'PATH_OUT_OF_SEED_SCOPE'), ['apps/web/app/routes/extra.tsx']);
+});
+
+test('accepts the Core capabilities workspace without allowing unrelated API files', () => {
+  const root = createFixture();
+  writeFile(root, 'pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n  - 'apps/api'\n");
+  writeFile(
+    root,
+    'pnpm-lock.yaml',
+    lockfileText().replace('importers:\n', 'importers:\n  apps/api: {}\n'),
+  );
+  writeFile(root, 'apps/api/package.json', '{"name":"@fixture/api","private":true}\n');
+  writeFile(root, 'apps/api/src/capabilities.ts', 'export {};\n');
+  writeFile(root, 'apps/api/src/bootstrap/claim.ts', 'export {};\n');
+  writeFile(root, 'apps/api/src/bootstrap/config.ts', 'export {};\n');
+  writeFile(root, 'apps/api/tsup.config.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(root, 'apps/api/src/extra.ts', 'export {};\n');
+  const report = assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+  assert.deepEqual(pathsFor(report, 'PATH_OUT_OF_SEED_SCOPE'), ['apps/api/src/extra.ts']);
+});
+
+test('accepts the exact worker build configuration without allowing unrelated worker files', () => {
+  const root = createFixture();
+  writeFile(root, 'pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n  - 'apps/worker'\n");
+  writeFile(
+    root,
+    'pnpm-lock.yaml',
+    lockfileText().replace('importers:\n', 'importers:\n  apps/worker: {}\n'),
+  );
+  writeFile(root, 'apps/worker/package.json', '{"name":"@fixture/worker","private":true}\n');
+  writeFile(root, 'apps/worker/tsup.config.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(root, 'apps/worker/src/extra.ts', 'export {};\n');
+  const report = assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+  assert.deepEqual(pathsFor(report, 'PATH_OUT_OF_SEED_SCOPE'), ['apps/worker/src/extra.ts']);
+});
+
 test('rejects stale lockfile importers and links outside staged workspaces without echoing names', () => {
   const root = createFixture();
   const lockfile = lockfileText().replace(
@@ -505,3 +560,180 @@ test('rejects private nested deployment registry settings and malformed deployme
   ]);
   assert.deepEqual(pathsFor(report, 'INVALID_CONFIG'), ['deploy/examples/broken.yaml']);
 });
+
+test('accepts only the reviewed pgcat.enabled:false umbrella default and rejects nested values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\npgcat:\n  enabled: false\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\npgcat:\n  enabled: true\n',
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    [
+      'deploymentMode: self_hosted',
+      'pgcat:',
+      '  enabled: false',
+      '  networkPolicy:',
+      '    ingressPeers:',
+      '      - ipBlock:',
+      '          cidr: 203.0.113.0/24',
+      '',
+    ].join('\n'),
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+});
+
+test('exempts only exact reviewed template paths and still requires template content', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/secret-config.yaml',
+    'apiVersion: v1\nkind: Secret\ndata:\n  pgcat.toml: "{{ .Values.pgcat.port }}"\n',
+  );
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/serviceaccount.yaml',
+    '{{- if .Values.serviceAccount.create }}\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: x\n{{- end }}\n',
+  );
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/api/templates/serviceaccount.yaml',
+    '{{- if .Values.serviceAccount.create }}\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: api\n{{- end }}\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/charts/pgcat/templates/secret-config.yaml',
+    'apiVersion: v1\nkind: Secret\ndata:\n  password: literal-not-a-template\n',
+  );
+  assertRejected(root, ['RESTRICTED_PATH']);
+});
+
+test('accepts only the exact isolated runner slice paths', () => {
+  const root = createFixture();
+  writeFile(root, 'apps/agent-runner/README.md', '# slice\n');
+  writeFile(root, 'apps/agent-runner/src/budget.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/budget.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/egress-client.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/egress-client.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/open-broker-protocol.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/open-broker-protocol.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/open-runner-tool-turn.test.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/permission-client.ts', 'export {};\n');
+  writeFile(root, 'apps/agent-runner/src/permission-client.test.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+  writeFile(root, 'apps/agent-runner/src/extra.ts', 'export {};\n');
+  assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+});
+
+test('accepts only the exact isolated egress-gateway policy slice paths', () => {
+  const root = createFixture();
+  writeFile(root, 'apps/egress-gateway/README.md', '# slice\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-connector-policy.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-connector-policy.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-limits.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/agent-run-limits.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/allow-list.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/allow-list.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/audit.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/audit.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/connect-proxy.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/connect-proxy.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/forward.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/forward.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/handle-resolver.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/handle-resolver.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/server.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/server.test.ts', 'export {};\n');
+  assert.equal(runBoundary([root]).status, 0);
+  writeFile(root, 'apps/egress-gateway/src/extra.ts', 'export {};\n');
+  assertRejected(root, ['PATH_OUT_OF_SEED_SCOPE']);
+});
+
+test('allows only the reviewed Prisma migration paths, not other SQL files', () => {
+  const root = createFixture();
+  const migrations = 'packages/db/prisma/migrations';
+  for (const name of [
+    '20261225000000_core_database_baseline',
+    '20261226090000_installation_bootstrap_claims',
+    '20261226140000_organization_cardinality_guard',
+    '20261228120000_hosted_identity_adapter',
+    '20261229090000_webhook_endpoint_deliveries',
+    '20261231000000_core_connector_egress_catalog',
+    '20261231060000_core_otel_export_config',
+  ]) {
+    writeFile(root, `${migrations}/${name}/migration.sql`, 'CREATE TABLE sample (id integer);\n');
+  }
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(root, `${migrations}/20261227000000_unreviewed/migration.sql`, 'SELECT 1;\n');
+  writeFile(root, 'packages/db/snapshot.sql', 'SELECT 1;\n');
+  const report = assertRejected(root, ['RESTRICTED_PATH']);
+  assert.deepEqual(pathsFor(report, 'RESTRICTED_PATH').sort(), [
+    `${migrations}/20261227000000_unreviewed/migration.sql`,
+    'packages/db/snapshot.sql',
+  ]);
+});
+
+test('accepts only the reviewed ingest.enabled:false umbrella default and rejects nested values', () => {
+  const root = createFixture();
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\ningest:\n  enabled: false\n',
+  );
+  assert.equal(runBoundary([root]).status, 0);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    'deploymentMode: self_hosted\ningest:\n  enabled: true\n',
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+
+  writeFile(
+    root,
+    'deploy/helm/headways/values.yaml',
+    [
+      'deploymentMode: self_hosted',
+      'ingest:',
+      '  enabled: false',
+      '  ingress:',
+      '    enabled: true',
+      '',
+    ].join('\n'),
+  );
+  assertRejected(root, ['RESTRICTED_SETTING']);
+});
+
+for (const chart of ['api', 'web']) {
+  test(`allows only a disabled ${chart} chart in the shipped umbrella values`, () => {
+    const root = createFixture();
+    const path = 'deploy/helm/headways/values.yaml';
+    writeFile(root, path, `deploymentMode: self_hosted\n${chart}:\n  enabled: false\n`);
+    assert.equal(runBoundary([root]).status, 0);
+
+    writeFile(root, path, `deploymentMode: self_hosted\n${chart}:\n  enabled: true\n`);
+    assertRejected(root, ['RESTRICTED_SETTING']);
+
+    writeFile(
+      root,
+      path,
+      `deploymentMode: self_hosted\n${chart}:\n  enabled: false\n  image:\n    repository: registry.example.test/${chart}\n`,
+    );
+    assertRejected(root, ['RESTRICTED_SETTING']);
+  });
+}

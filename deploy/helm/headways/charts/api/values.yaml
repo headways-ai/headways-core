@@ -1,0 +1,55 @@
+replicaCount: 2
+
+# maxUnavailable: 0 with the PDB's minAvailable: 1 keeps an API pod available during a rollout.
+rollingUpdate:
+  maxSurge: 1
+  maxUnavailable: 0
+
+nameOverride: ''
+fullnameOverride: ''
+partOf: 'core'
+
+image:
+  # Required: the operator supplies a repository and an immutable sha256 digest.
+  repository: ''
+  digest: ''
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+
+config:
+  # Operator-supplied environment. LISTEN and DBOS need a direct session Postgres
+  # connection; DATABASE_DIRECT_URL must use a loopback host. No database proxy is installed.
+  env: {}
+
+secrets:
+  # Name of an operator-managed Secret whose keys become environment variables.
+  existingSecret: ''
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+  annotations: {}
+
+resources: {}
+
+networkPolicy:
+  enabled: true
+  # Explicit operator-supplied peers. Empty denies all ingress to the API port.
+  ingressPeers: []
+
+nodeSelector: {}
+tolerations: []
+
+terminationGracePeriodSeconds: 30
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: ''

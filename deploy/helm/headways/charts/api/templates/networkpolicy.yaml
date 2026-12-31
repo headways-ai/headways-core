@@ -1,0 +1,26 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $ingressPeers := .Values.networkPolicy.ingressPeers | default (list) }}
+{{- include "api.validateNetworkPolicyPeers" $ingressPeers }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "api.fullname" . }}-ingress
+  labels:
+{{ include "api.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+{{ include "api.selectorLabels" . | indent 6 }}
+  policyTypes:
+    - Ingress
+  {{- if $ingressPeers }}
+  ingress:
+    - from:
+{{ toYaml $ingressPeers | indent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.targetPort }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}

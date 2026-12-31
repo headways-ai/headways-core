@@ -1,0 +1,9 @@
+version: 1
+reviewed: 2026-12-27
+scope: Tracked files in the headways-core seed.
+assets: []
+excluded:
+  - path: packages/ui/fonts
+    reason: Commercial typeface binaries have no public distribution license here and were not copied into the seed.
+  - path: apps/docs/public
+    reason: The docs app is seeded without public/ assets; its logos and commercial fonts need provenance review before they are added.

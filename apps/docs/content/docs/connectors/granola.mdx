@@ -1,0 +1,53 @@
+---
+title: Granola
+description: Connect Granola so agents can read meeting notes and transcripts, and so organizations can sync those notes for routines.
+---
+
+Granola is a meeting-notes tool. Headways connects to it in two ways:
+
+- **Personal connection:** the vendor's MCP server, authorized with your Granola account. It gives the agent the Granola tools that server exposes to you.
+- **Organization connection:** a Granola workspace API key. Organization runs and data-sync pipelines use it to read the workspace's notes and transcripts.
+
+## Before You Start
+
+- A Granola account with access to the notes you want to use.
+- For an organization connection, a Granola **Business or Enterprise** plan and permission to create a workspace API key in the Granola desktop app (**Settings → Connectors → API keys**).
+- An organization admin must enable Granola in **Settings → Connectors** before members can connect it.
+
+## Connections
+
+### Personal connection
+
+The personal connection uses Granola's remote MCP server. The available tools are the ones that server exposes to the connected account. Headways applies the run's permission and approval rules to those tools.
+
+### Organization connection
+
+The organization connection uses a workspace API key (`grn_…`). It acts for the organization; the key is stored by Headways and injected at the egress boundary.
+
+| Tool                  | Does                                             | Approval     |
+| --------------------- | ------------------------------------------------ | ------------ |
+| `notes_list`          | List notes updated since a time, with pagination | Not required |
+| `notes_get`           | Read one note by id, optionally with transcript  | Not required |
+| `note_transcript_get` | Fetch the full transcript of a note              | Not required |
+
+## Data Sync
+
+Granola is a data-sync source. A pipeline pulls notes from the workspace API incrementally, using the note update time, and stores them as source documents.
+
+- **Updates:** edited notes sync again.
+- **Deletes:** not propagated. The Granola API does not report deletes.
+- **Initial import:** all history, or only notes changed from a chosen date.
+- **Connection:** pipelines use the organization connection. Create one under **Settings → Data sync**.
+
+## Security Notes
+
+- **Read-only.** The connector has no write operations to Granola.
+- **Restricted egress.** Organization requests go through the egress gateway to `public-api.granola.ai`, and only the notes and transcript paths are allowed.
+- **Credential handling.** The workspace API key is stored by Headways and injected at the egress boundary; agents do not receive it.
+- **Personal MCP.** The personal connection uses the vendor MCP server and OAuth. Its tools and their behavior are defined by that server.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, data sync, and approvals
+- [Routines](/docs/concepts/routines) — source-triggered routines can watch Granola pipelines
+- [Workspaces](/docs/concepts/workspaces) — Personal and Organization connections

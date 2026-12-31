@@ -1,6 +1,7 @@
 {
   "name": "headways",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "build": "turbo build",
     "lint": "turbo lint",
@@ -8,6 +9,14 @@
     "test": "turbo test --concurrency=1",
     "boundary:check": "node scripts/check-boundary.mjs",
     "boundary:test": "node --test scripts/check-boundary.test.mjs",
+    "license:check": "node scripts/check-licensing.mjs",
+    "license:test": "node --test scripts/check-licensing.test.mjs",
+    "classification:check": "node scripts/check-classification.mjs",
+    "classification:test": "node --test scripts/check-classification.test.mjs",
+    "docs-assets:check": "node scripts/check-docs-assets.mjs",
+    "docs-assets:test": "node --test scripts/check-docs-assets.test.mjs",
+    "public-context:check": "node scripts/check-public-context.mjs",
+    "public-context:test": "node --test scripts/check-public-context.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

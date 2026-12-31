@@ -1,0 +1,170 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pgcat.fullname" . }}
+  labels:
+{{ include "pgcat.labels" . | indent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+{{ include "pgcat.selectorLabels" . | indent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Force rollout when config changes
+        checksum/config: {{ include (print $.Template.BasePath "/secret-config.yaml") . | sha256sum }}
+      labels:
+{{ include "pgcat.selectorLabels" . | indent 8 }}
+        app.kubernetes.io/component: pgcat
+        app.kubernetes.io/part-of: {{ .Values.partOf | default .Release.Name }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name | default (include "pgcat.fullname" .) }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 30 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+{{ toYaml . | indent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+{{ toYaml . | indent 8 }}
+      {{- end }}
+      # Keep pooler replicas on separate nodes so one node cannot take every
+      # database path down.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+{{ include "pgcat.selectorLabels" . | indent 18 }}
+              topologyKey: kubernetes.io/hostname
+      initContainers:
+        # Init containers don't re-run — block here so a slow ExternalSecret sync can't bake empty passwords into pgcat.toml below.
+        - name: wait-for-secret
+          image: bhgedigital/envsubst:latest
+          envFrom:
+            - secretRef:
+                name: {{ include "pgcat.envSecretName" . }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              {{- $vars := list "PGCAT_ADMIN_PASSWORD" -}}
+              {{- range .Values.pgcat.pool.users -}}
+              {{- $vars = append $vars .passwordEnvVar -}}
+              {{- end }}
+              for v in {{ $vars | join " " }}; do
+                if [ -z "$(printenv "$v")" ]; then
+                  echo "pgcat secret env var $v is empty; waiting for ExternalSecret to populate it" >&2
+                  exit 1
+                fi
+              done
+              echo "all pgcat secret env vars populated"
+        - name: config-subst
+          image: bhgedigital/envsubst:latest
+          envFrom:
+            - secretRef:
+                name: {{ include "pgcat.envSecretName" . }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              envsubst < /etc/pgcat-template/pgcat.toml > /etc/pgcat/pgcat.toml
+              chmod 644 /etc/pgcat/pgcat.toml
+              # Fail fast on empty/unsubstituted passwords — pgcat would otherwise crash-loop on a broken pool.
+              if grep -qE 'password = ""|password = "\$\{' /etc/pgcat/pgcat.toml; then
+                echo "rendered pgcat.toml has an empty or unsubstituted password" >&2
+                exit 1
+              fi
+          volumeMounts:
+            - name: pgcat-config-template
+              mountPath: /etc/pgcat-template/pgcat.toml
+              subPath: pgcat.toml
+            - name: pgcat-config-rendered
+              mountPath: /etc/pgcat
+      containers:
+        - name: pgcat
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - "pgcat"
+          args:
+            - "/etc/pgcat/pgcat.toml"
+            - "--log-format"
+            - "structured"
+            - "--no-color"
+          ports:
+            - name: pgcat
+              containerPort: {{ .Values.pgcat.port }}
+              protocol: TCP
+            {{- if .Values.pgcat.enablePrometheusExporter }}
+            - name: metrics
+              containerPort: {{ .Values.pgcat.prometheusExporterPort | default 9930 }}
+              protocol: TCP
+            {{- end }}
+          volumeMounts:
+            - name: pgcat-config-rendered
+              mountPath: /etc/pgcat
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "{{ .Values.pgcat.port }}"
+                - -U
+                - {{ .Values.pgcat.adminUsername | default "pgcatadmin" | quote }}
+                - -d
+                - pgbouncer
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "{{ .Values.pgcat.port }}"
+                - -U
+                - {{ .Values.pgcat.adminUsername | default "pgcatadmin" | quote }}
+                - -d
+                - pgbouncer
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          {{- with .Values.resources }}
+          resources:
+{{ toYaml . | indent 12 }}
+          {{- end }}
+        {{- if .Values.cloudSqlProxy.enabled }}
+        - name: cloud-sql-proxy
+          image: "{{ .Values.cloudSqlProxy.image }}:{{ .Values.cloudSqlProxy.tag }}"
+          args:
+            - "--structured-logs"
+            - "--port={{ .Values.cloudSqlProxy.port }}"
+            {{- if .Values.cloudSqlProxy.usePrivateIp }}
+            - "--private-ip"
+            {{- end }}
+            - {{ required "cloudSqlProxy.instanceConnectionName is required when cloudSqlProxy.enabled is true" .Values.cloudSqlProxy.instanceConnectionName | quote }}
+          securityContext:
+            runAsNonRoot: true
+          {{- with .Values.cloudSqlProxy.resources }}
+          resources:
+{{ toYaml . | indent 12 }}
+          {{- end }}
+        {{- end }}
+      volumes:
+        - name: pgcat-config-template
+          secret:
+            secretName: {{ include "pgcat.fullname" . }}-config
+        - name: pgcat-config-rendered
+          emptyDir: {}

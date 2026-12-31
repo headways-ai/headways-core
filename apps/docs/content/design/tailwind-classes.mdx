@@ -1,0 +1,125 @@
+---
+title: Tailwind Classes
+description: How design tokens map to Tailwind utilities, and the full class vocabulary.
+---
+
+Design tokens are CSS custom properties. Tailwind v4 exposes them as utility classes through the `@theme inline` directive in each app's `globals.css`. This page documents the mapping from token to utility.
+
+## How it works
+
+Tailwind v4 replaces `tailwind.config.js` with CSS-first configuration. The `@theme inline` block maps named CSS custom properties to Tailwind color names; any property defined there becomes a utility automatically.
+
+```css
+/* globals.css, simplified */
+@import 'tailwindcss';
+@import '@repo/ui/theme.css';
+
+@theme inline {
+  --color-background: var(--background);
+  /* bg-background is now available */
+
+  --color-brand: var(--brand-default);
+  /* bg-brand, text-brand, border-brand are all available */
+}
+```
+
+The indirection is the point: utilities reference a CSS var which references another CSS var, so the theme swaps at runtime while class names in JSX stay put.
+
+## Background utilities
+
+| Utility           | Token                        | Swatch                                          |
+| ----------------- | ---------------------------- | ----------------------------------------------- |
+| `bg-background`   | `--background-default`       | <TokenChip token="--background-default" hideName /> |
+| `bg-surface-75`   | `--background-surface-75`    | <TokenChip token="--background-surface-75" hideName /> |
+| `bg-surface-100`  | `--background-surface-100`   | <TokenChip token="--background-surface-100" hideName /> |
+| `bg-surface-200`  | `--background-surface-200`   | <TokenChip token="--background-surface-200" hideName /> |
+| `bg-surface-300`  | `--background-surface-300`   | <TokenChip token="--background-surface-300" hideName /> |
+| `bg-surface-400`  | `--background-surface-400`   | <TokenChip token="--background-surface-400" hideName /> |
+| `bg-muted`        | `--background-muted`         | <TokenChip token="--background-muted" hideName /> |
+| `bg-overlay`      | `--background-overlay`       | <TokenChip token="--background-overlay" hideName /> |
+| `bg-selection`    | `--background-selection`     | <TokenChip token="--background-selection" hideName /> |
+| `bg-dash-sidebar` | `--background-dash-sidebar`  | <TokenChip token="--background-dash-sidebar" hideName /> |
+| `bg-dash-canvas`  | `--background-dash-canvas`   | <TokenChip token="--background-dash-canvas" hideName /> |
+
+## Text utilities
+
+| Utility                    | Token                   |
+| -------------------------- | ----------------------- |
+| `text-foreground`          | `--foreground-default`  |
+| `text-foreground-light`    | `--foreground-light`    |
+| `text-foreground-lighter`  | `--foreground-lighter`  |
+| `text-foreground-muted`    | `--foreground-muted`    |
+| `text-foreground-contrast` | `--foreground-contrast` |
+| `text-brand-600`           | `--brand-600`           |
+| `text-brand-link`          | `--brand-link`          |
+| `text-warning-foreground`  | `--warning-foreground`  |
+| `text-info-foreground`     | `--info-foreground`     |
+
+## Border utilities
+
+| Utility                  | Token               |
+| ------------------------ | ------------------- |
+| `border-border`          | `--border-default`  |
+| `border-border-muted`    | `--border-muted`    |
+| `border-border-strong`   | `--border-strong`   |
+| `border-border-stronger` | `--border-stronger` |
+| `border-border-control`  | `--border-control`  |
+| `border-border-button`   | `--border-button`   |
+| `border-input`           | `--input`           |
+| `ring-ring`              | `--ring`            |
+
+## Sizing and type utilities
+
+Non-color tokens are exposed the same way.
+
+| Utility                     | Token               | Resolves to                            |
+| --------------------------- | ------------------- | -------------------------------------- |
+| `rounded-sm`                | `--radius-sm`       | <TokenValue token="--radius-sm" />     |
+| `rounded-md`                | `--radius-md`       | <TokenValue token="--radius-md" />     |
+| `rounded-lg`                | `--radius-lg`       | <TokenValue token="--radius-lg" />     |
+| `rounded-xl`                | `--radius-xl`       | <TokenValue token="--radius-xl" />     |
+| `text-2xs`                  | `--text-2xs`        | <TokenValue token="--text-2xs" />      |
+| `h-topbar`, `pt-topbar`     | `--spacing-topbar`  | <TokenValue token="--spacing-topbar" /> |
+
+`--text-2xs` is the micro type tier (badges, table captions, menu section labels); it replaces scattered `text-[11px]` arbitrary values. `--spacing-topbar` keys layout offsets to the fixed topbar height.
+
+## Opacity modifiers
+
+Token-backed utilities support Tailwind's slash notation out of the box.
+
+```tsx
+<div className="bg-surface-300/90" />   // 90% opaque surface
+<div className="bg-brand/10" />         // subtle brand tint
+<div className="border-border/50" />    // half-opacity border
+<div className="text-foreground/70" />  // slightly faded text
+
+// Focus rings
+className="focus-visible:ring-2 focus-visible:ring-brand-500/40"
+```
+
+## Adding a new token
+
+```css
+/* Step 1: define the value in packages/ui/src/theme.css (:root and .dark) */
+:root {
+  --my-token: hsl(200deg 60% 40%);
+}
+
+/* Step 2: expose it in the app's @theme inline block */
+@theme inline {
+  --color-custom: var(--my-token);
+}
+
+/* Step 3: use it in JSX */
+// <div className="bg-custom text-custom border-custom" />
+```
+
+<Callout title="Shared vs app-specific">
+  Tokens that should be shared across apps belong in `@repo/ui/theme.css`. App-specific overrides
+  go in that app's own `globals.css`.
+</Callout>
+
+## Related
+
+- [Color Usage](/design/colors) for when to use each token
+- [Theming](/design/theming) for the architecture behind the mapping

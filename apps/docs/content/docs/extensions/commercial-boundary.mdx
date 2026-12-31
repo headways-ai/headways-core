@@ -1,0 +1,54 @@
+---
+title: Commercial capabilities in OSS
+description: How Headways presents managed offerings that are not part of the open-source distribution.
+---
+
+The open-source Headways distribution contains only core capabilities. A
+commercial capability is supplied separately by a licensed extension, managed
+service, control-plane function, or contractual service. Its absence must not
+disable the core product, export, recovery, or an administrator's access to the
+organization.
+
+## Informational references are allowed
+
+An OSS page may name a Headways-managed offering when that helps a reader
+choose a deployment. A reference may include:
+
+- the capability name and a short description;
+- its `COM-` catalog identifier; and
+- a link to public Headways documentation.
+
+The reference is information only. It must not imply that the capability is
+locally available or make it look like an OSS feature that is merely waiting to
+be unlocked.
+
+## Not allowed in the OSS UI
+
+The OSS distribution must not render a nonfunctional control for a commercial
+capability. In particular, it must not show:
+
+- inactive, disabled, "coming soon", or upsell buttons, forms, toggles, or
+  menu actions;
+- endpoints, hostnames, service URLs, credentials, or feature flags for a
+  private control-plane, adapter, or managed service;
+- hidden activation paths through query parameters, keyboard shortcuts,
+  deep links, or undocumented routes; and
+- a local setting that pretends to enable a managed capability.
+
+Direct requests to a commercial capability fail closed in the OSS build. The
+failure is scoped to that capability and does not weaken core authorization,
+organization isolation, execution safety, export, or recovery.
+
+## Composition boundary
+
+The default OSS UI uses the empty compile-time extension manifest. A licensed
+private web composition may add a declared extension route and navigation entry
+through the published manifest. That is a separate deployed artifact with its
+own provenance; it is not a stock OSS feature. Separately deployed adapters use
+the versioned extension contracts and do not change core image digests or core
+authorization.
+
+## Related
+
+- [Open-source platform contracts](https://docs.headways.ai/docs/extensions/commercial-boundary)
+- [Self-hosted extension manifest schema](https://github.com/headways-ai/headways-core/blob/main/contracts/extensions/v1/extension-manifest.v1.schema.json)

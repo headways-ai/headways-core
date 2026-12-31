@@ -1,0 +1,61 @@
+replicaCount: 2
+
+rollingUpdate:
+  maxSurge: 1
+  maxUnavailable: 0
+
+nameOverride: ''
+fullnameOverride: ''
+partOf: 'core'
+
+image:
+  # Required: the operator supplies a repository and an immutable sha256 digest.
+  repository: ''
+  digest: ''
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+
+app:
+  # Required: the operator's external https origin, mapped to APP_URL and the probe Host.
+  # Accepts canonical ASCII non-ACE DNS labels and dotted-decimal IPv4 with an optional canonical port.
+  # xn-- ACE/IDN labels and IPv6 literals are rejected; terminate TLS before the plain HTTP Node listener.
+  # This chart installs no ingress or certificate.
+  origin: ''
+
+config:
+  # Operator-supplied non-secret env; HOST, PORT, APP_URL, NODE_ENV and secret-like names are rejected.
+  # EMAIL_LOGIN_ENABLED stays off unless the operator explicitly opts in here.
+  env: {}
+
+secrets:
+  # Required: an existing operator-managed Secret. Only BETTER_AUTH_SECRET and DATABASE_URL are read via secretKeyRef.
+  existingSecret: ''
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+  annotations: {}
+
+resources: {}
+
+networkPolicy:
+  enabled: true
+  # Explicit operator-supplied peers. Empty denies all ingress to the Web port.
+  ingressPeers: []
+
+nodeSelector: {}
+tolerations: []
+
+terminationGracePeriodSeconds: 30
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: ''

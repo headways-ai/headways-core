@@ -1,0 +1,51 @@
+---
+title: Knowledge Graph
+description: Your organization's shared knowledge, organized into knowledge bases and connected by page links.
+---
+
+The Knowledge Graph is the shared body of knowledge in Headways. It lives in the **Knowledge Base** section of the app, where it is organized into knowledge bases: folder trees of pages and files that people and agents read, write, comment on, and link together.
+
+Knowledge bases belong to the organization, not to a workspace. The same knowledge bases are available from Personal and Organization; what you can see and change comes from your role on each one.
+
+## What is in a knowledge base
+
+- **Pages.** Markdown pages, HTML pages, and uploaded files such as documents, spreadsheets, PDFs, and images. Pages have a title, a place in the folder tree, and a version history.
+- **Links.** Pages can link to other pages in the same knowledge base. Those links make the graph.
+- **Comments.** People can comment on a page, reply in threads, mention teammates, react, mark comments read or unread, and resolve them.
+- **Reviews.** A commenter can propose page changes for review, and agent updates can be reviewed when the organization turns on agent-update review. Reviewers compare the before and after, discuss the change, and accept or reject it.
+
+## Graph view
+
+Every knowledge base can show a **Graph view**: pages are nodes, and links between pages in the same knowledge base are edges.
+
+- A knowledge base's graph index is built by a knowledge-base owner or editor. Before it is built, Graph view explains what is missing.
+- Building runs in the background and can be rebuilt from the knowledge base's settings. After the first build, the index follows published page changes.
+- Graph view shows the whole knowledge base. Selecting a page highlights its links, and search highlights matching pages. **Health** highlights orphan pages and pages with broken links.
+- Only Markdown pages are indexed for the graph. Links to other knowledge bases, websites, headings, images, and attachments are not graph edges.
+
+## Roles and access
+
+| Role      | Can do                                                       |
+| --------- | ------------------------------------------------------------ |
+| Owner     | Full control, including grants and deletion                  |
+| Editor    | Edit and publish pages, and build or rebuild the graph index |
+| Commenter | Read, comment, and propose changes for review                |
+| Viewer    | Read only                                                    |
+| None      | No access by default; a person may still be granted a role   |
+
+Each knowledge base sets a default role for everyone in the organization. You can grant a person a different role, including on a folder or page. Only organization admins can create knowledge bases.
+
+## Working with knowledge
+
+- **Attach to work.** Attach a knowledge base, or one folder from it, to a workstream or a routine. The agent reads the attached pages while it works.
+- **Agent writes.** Agents can write pages when a run has access. With agent-update review on, the page shows a review banner and a person accepts or denies the update. Pending reviews also appear in a review inbox and in notifications.
+- **Comments.** Page comments support replies, mentions, reactions, and resolution.
+- **History.** Every page keeps versions. You can restore an earlier version.
+
+## Related
+
+- [Workspaces](/docs/concepts/workspaces) — knowledge bases are shared by both workspaces
+- [Workstreams](/docs/concepts/workstreams) — attach knowledge to a piece of work
+- [Routines](/docs/concepts/routines) — attach knowledge to recurring work
+- [Skills](/docs/concepts/skills) — instructions that read from the knowledge graph
+- [Connectors](/docs/concepts/connectors) — bring external content into Headways with data sync

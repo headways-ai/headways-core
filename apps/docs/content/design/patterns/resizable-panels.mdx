@@ -1,0 +1,59 @@
+---
+title: Resizable panels
+description: One resize affordance for every container that can change width, from the knowledge base tree to the workstream panels.
+---
+
+A container that can change width shows it the same way everywhere. At rest there is nothing extra on screen: the panel's own border is the edge. Hovering or focusing that border lights it in a line and shows the `col-resize` cursor. Dragging keeps the line lit until release. The knowledge base tree, the workstream workspace panel and the workstream file preview all render it from `@repo/ui/resizable-panel`.
+
+## Rules
+
+- Use `PanelResizeHandle` with `useResizablePanel`. Do not draw a grip, pill, dots or any other bespoke handle.
+- The line is 1px `foreground-lighter` and transparent at rest. Its top and bottom 10% fade to 0% opacity so it has no hard ends. The hit area is 12px wide so the edge is easy to catch.
+- Keyboard: the handle is a focusable `separator`. Left and right arrows step the width by 16px. Give it an `aria-label` that names the panel, such as "Resize file preview".
+- Widths persist per user in localStorage under a key unique to the panel, and clamp to the panel's `min` and `max`.
+- The container that takes `containerRef` is `position: relative` and carries no border. The content inside it draws the edge: `PageSidebar` in the knowledge base, `FilePane` in the file preview, and an inner card layer in the workspace panel. The line then lands on that border in both placements, and a clipped container cannot hide it.
+
+## Placement
+
+| Panel                                                                 | `inset`              | Where the line sits                                                   |
+| --------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------- |
+| A column whose border meets the page, such as the knowledge base tree | `straddle` (default) | Centred on the border, the strip reaching 6px either side             |
+| A rounded or `overflow-hidden` card, such as the workstream panels    | `inside`             | Flush to the card's border, stopping 8px short of each rounded corner |
+
+`side` names the edge that holds the handle. A right-hand panel resizes from its `left` edge, and dragging left makes it wider.
+
+## Usage
+
+```tsx
+import {
+  PanelResizeHandle,
+  useResizablePanel,
+  type ResizablePanelOptions,
+} from '@repo/ui/resizable-panel';
+
+const FILE_PANE_WIDTH_OPTIONS = {
+  storageKey: 'workstream-file-pane-width',
+  min: 340,
+  max: 1440,
+  defaultWidth: 560,
+  side: 'left',
+} satisfies ResizablePanelOptions;
+
+const { containerRef, width, dragging, handleProps } =
+  useResizablePanel<HTMLDivElement>(FILE_PANE_WIDTH_OPTIONS);
+
+<div ref={containerRef} className="relative shrink-0 overflow-hidden" style={{ width }}>
+  <PanelResizeHandle
+    handleProps={handleProps}
+    side="left"
+    label="Resize file preview"
+    dragging={dragging}
+    inset="inside"
+  />
+  <div className="border-default h-full rounded-lg border">{children}</div>
+</div>;
+```
+
+While dragging, the hook writes the width straight to the element on each animation frame and commits it to React state on release. It also lays a full-screen overlay over the page so an iframe under the pointer cannot swallow the drag. If the panel animates its width (open and close), turn that transition off while `dragging` is true.
+
+Storybook: **Layout/PanelResizeHandle** shows both placements.

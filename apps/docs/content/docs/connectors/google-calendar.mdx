@@ -1,0 +1,39 @@
+---
+title: Google Calendar
+description: Connect Google Calendar so agents can list calendars and events and create or update events with approval.
+---
+
+The Google Calendar connector connects as the member who authorized it. It is a personal connection, used by that member's Personal runs.
+
+## Before You Start
+
+- A Google account with the calendars you want the agent to use.
+- An organization admin must enable Google Calendar in **Settings → Connectors**.
+- Connect from your personal settings. Google asks for read access to your calendar list and permission to view and change events.
+
+## What the Agent Can Do
+
+| Tool            | Does                                                                                                  | Approval     | Google scope                     |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------ | -------------------------------- |
+| `calendar_list` | List the member's calendars                                                                           | Not required | `calendar.calendarlist.readonly` |
+| `events_list`   | List events in a time range, optionally filtered by text                                              | Not required | `calendar.events`                |
+| `events_create` | Create an event, optionally with attendees, location, description, Meet link, and guest notifications | Required     | `calendar.events`                |
+| `events_update` | Update fields on an existing event by id                                                              | Required     | `calendar.events`                |
+
+- `events_list` defaults to upcoming events and returns a compact set of fields. Pass a time range and a page token to page through results.
+- `events_create` and `events_update` do not notify guests by default. `sendUpdates` can notify all guests or only external guests.
+- `events_update` replaces the attendee list when `attendees` is provided.
+
+## Security Notes
+
+- **Restricted egress.** Requests go through the egress gateway to `www.googleapis.com`, only on the calendar-list and events paths.
+- **Your calendars.** The agent acts as the connected member and sees only the calendars that member can access.
+- **Validated inputs.** Calendar and event ids are validated before they are placed in a request.
+- **Writes are gated.** Creating and updating events require approval unless the routine's execution mode allows the write.
+- **No surprise email.** Guest notifications are off unless the tool call asks for them.
+
+## Related
+
+- [Connectors](/docs/concepts/connectors) — connection identities, tools, and approvals
+- [Workstreams](/docs/concepts/workstreams) — where calendar work runs
+- [Routines](/docs/concepts/routines) — scheduled work that uses Calendar tools

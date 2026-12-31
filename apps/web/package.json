@@ -1,0 +1,39 @@
+{
+  "name": "@headways/web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "start": "node ./server/index.js",
+    "test:acceptance:web-auth": "node ../../tests/acceptance/core-web-auth-runner.mjs --opt-in",
+    "type-check": "react-router typegen && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@headways/auth": "workspace:*",
+    "@headways/db": "workspace:*",
+    "@react-router/express": "8.5.3",
+    "@react-router/node": "8.5.3",
+    "express": "5.2.1",
+    "isbot": "5.1.43",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-router": "8.5.3"
+  },
+  "devDependencies": {
+    "@headways/config": "workspace:*",
+    "@react-router/dev": "8.5.3",
+    "@types/express": "^5.0.0",
+    "@types/node": "^25.9.2",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^6.0.3",
+    "vite": "^6.4.5"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

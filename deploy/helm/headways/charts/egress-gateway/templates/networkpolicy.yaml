@@ -1,0 +1,36 @@
+{{- if and .Values.enabled .Values.networkPolicy.enabled }}
+{{- $ingressPeers := .Values.networkPolicy.ingressPeers | default (list) }}
+{{- $egressPeers := .Values.networkPolicy.egressPeers | default (list) }}
+{{- include "egress-gateway.validateNetworkPolicyPeers" $ingressPeers }}
+{{- include "egress-gateway.validateNetworkPolicyPeers" $egressPeers }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "egress-gateway.fullname" . }}-default-deny
+  labels:
+{{ include "egress-gateway.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+{{ include "egress-gateway.selectorLabels" . | indent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  {{- if $ingressPeers }}
+  ingress:
+    - from:
+{{ toYaml $ingressPeers | indent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.targetPort }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+  {{- if $egressPeers }}
+  egress:
+    - to:
+{{ toYaml $egressPeers | indent 8 }}
+  {{- else }}
+  egress: []
+  {{- end }}
+{{- end }}

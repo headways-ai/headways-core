@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+enabled: false
+replicaCount: 0
+
+rollingUpdate:
+  maxSurge: 1
+  maxUnavailable: 0
+
+nameOverride: ''
+fullnameOverride: ''
+partOf: 'core'
+
+image:
+  # Required when enabled: operator supplies a repository and an immutable sha256 digest.
+  repository: ''
+  digest: ''
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+  automountServiceAccountToken: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Name of an operator-managed Secret whose keys become environment variables.
+existingSecretName: ''
+
+config:
+  # Operator-supplied non-secret environment variables only.
+  env: {}
+
+service:
+  type: ClusterIP
+  # Exposes /health, /readyz, and the HTTP CONNECT / forward port.
+  port: 8080
+  targetPort: 8080
+  annotations: {}
+
+resources: {}
+
+networkPolicy:
+  enabled: true
+  # Empty denies all ingress and egress until operator supplies explicit peers.
+  ingressPeers: []
+  egressPeers: []
+
+nodeSelector: {}
+tolerations: []
+
+terminationGracePeriodSeconds: 30

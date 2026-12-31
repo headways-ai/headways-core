@@ -1,0 +1,157 @@
+# Exact public-context approvals for the 25 reviewed publication-audit
+# findings (7 headways.ai brand/support contexts + 18 headways.dev contract
+# namespace contexts). Each approval names an exact repository path, the exact
+# public literal, and the exact literal-bearing context lines. It is not a
+# directory, glob, or brand exception: every literal occurrence in the path
+# must be one of these contexts, and a finding with any other matched literal
+# (or from any other path/category) is not covered. See
+# scripts/check-public-context.mjs and docs/migration evidence.
+version: 1
+status: reviewed-public-context
+scope: headways-core public source
+rules:
+  reviewed-public-brand-link:
+    description:
+      Public Headways brand, support, documentation, or JSON Schema URL used in public docs, tests, stories, or
+      defaults.
+  reviewed-public-contract-namespace:
+    description: Public headways.dev contract API version or schema $id namespace value.
+approvals:
+  - rule: reviewed-public-brand-link
+    path: CODE_OF_CONDUCT.md
+    literal: headways.ai
+    contexts:
+      - '[support@headways.ai](mailto:support@headways.ai) with the subject'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/archive/v1/manifest.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/archive/v1/manifest.schema.json",'
+      - '"const": "archive.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/deployment/v1/installation.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/deployment/v1/installation.schema.json",'
+      - '"const": "deployment.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/README.md
+    literal: headways.dev
+    contexts:
+      - 'Every message carries `apiVersion: "extensions.headways.dev/v1"` and a `kind`.'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/composition-proof.v1.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/extensions/v1/composition-proof.v1.schema.json",'
+      - '"const": "extensions.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/extension-manifest.v1.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/extensions/v1/extension-manifest.v1.schema.json",'
+      - '"const": "extensions.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/funding-adapter.md
+    literal: headways.dev
+    contexts:
+      - 'All messages carry `apiVersion: extensions.headways.dev/v1` and a message'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/funding-adapter.v1.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/extensions/v1/funding-adapter.v1.schema.json",'
+      - '"const": "extensions.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/identity-adapter.v1.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/extensions/v1/identity-adapter.v1.schema.json",'
+      - '"apiVersion": { "const": "identity.headways.dev/v1" },'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/extensions/v1/private-composition.v1.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/extensions/v1/private-composition.v1.schema.json",'
+      - '"const": "composition.headways.dev/v1"'
+  - rule: reviewed-public-contract-namespace
+    path: contracts/release/v1/release-manifest.schema.json
+    literal: headways.dev
+    contexts:
+      - '"$id": "https://contracts.headways.dev/release/v1/release-manifest.schema.json",'
+      - '"const": "release.headways.dev/v1"'
+  - rule: reviewed-public-brand-link
+    path: packages/connector-adapters/src/gmail.test.ts
+    literal: headways.ai
+    contexts:
+      - const subject = 'Introducing Headways.ai — an AI collaboration platform';
+  - rule: reviewed-public-contract-namespace
+    path: packages/deployment-mode/src/installation.test.ts
+    literal: headways.dev
+    contexts:
+      - "apiVersion: 'deployment.headways.dev/v1',"
+      - "parseInstallationManifest({ ...manifest(), apiVersion: 'deployment.headways.dev/v2' }),"
+  - rule: reviewed-public-contract-namespace
+    path: packages/deployment-mode/src/manifest.ts
+    literal: headways.dev
+    contexts:
+      - export const INSTALLATION_API_VERSION = 'deployment.headways.dev/v1' as const;
+  - rule: reviewed-public-contract-namespace
+    path: packages/release-manifest/README.md
+    literal: headways.dev
+    contexts:
+      - release.headways.dev/v1
+  - rule: reviewed-public-contract-namespace
+    path: packages/release-manifest/src/schema.ts
+    literal: headways.dev
+    contexts:
+      - export const RELEASE_MANIFEST_API_VERSION = 'release.headways.dev/v1' as const;
+  - rule: reviewed-public-contract-namespace
+    path: packages/release-manifest/src/verify.test.ts
+    literal: headways.dev
+    contexts:
+      - expect(parseReleaseManifest(makeManifest()).apiVersion).toBe('release.headways.dev/v1');
+      - expect(schema.properties.apiVersion.const).toBe('release.headways.dev/v1');
+  - rule: reviewed-public-brand-link
+    path: packages/sandbox-policy/src/profile/agent.json
+    literal: headways.ai
+    contexts:
+      - '"$schema": "https://headways.ai/schemas/sandbox-profile.json",'
+  - rule: reviewed-public-brand-link
+    path: packages/ui/src/components/comments/comments.test.tsx
+    literal: headways.ai
+    contexts:
+      - render(<CommentBody body="see https://headways.ai/docs." />);
+      - expect(link).toHaveAttribute('href', 'https://headways.ai/docs');
+      - <CommentBody body="see https://headways.ai/docs" />
+  - rule: reviewed-public-brand-link
+    path: packages/ui/src/components/comments/thread-card.stories.tsx
+    literal: headways.ai
+    contexts:
+      - body="@Olivia Owner see https://headways.ai/docs/acceptance-rate. Worth a look."
+  - rule: reviewed-public-brand-link
+    path: packages/ui/src/components/conversation/rich-markdown.stories.tsx
+    literal: headways.ai
+    contexts:
+      - A paragraph with **bold**, _italic_, \`inline code\`, and a [link](https://headways.ai).
+  - rule: reviewed-public-brand-link
+    path: packages/ui/src/components/ui/auth-screen.tsx
+    literal: headways.ai
+    contexts:
+      - logoHref = 'https://headways.ai',
+  - rule: reviewed-public-contract-namespace
+    path: packages/workspace-types/src/events/feedback-submitted-v1.test.ts
+    literal: headways.dev
+    contexts:
+      - "feedbackSubmittedV1Schema.safeParse({ ...event, apiVersion: 'events.headways.dev/v2' })"
+  - rule: reviewed-public-contract-namespace
+    path: packages/workspace-types/src/events/feedback-submitted-v1.ts
+    literal: headways.dev
+    contexts:
+      - export const FEEDBACK_SUBMITTED_V1_API_VERSION = 'events.headways.dev/v1' as const;
+  - rule: reviewed-public-contract-namespace
+    path: packages/workspace-types/src/extensions/v1.ts
+    literal: headways.dev
+    contexts:
+      - export const UI_EXTENSION_API_VERSION = 'extensions.headways.dev/v1' as const;
+      - export const PRIVATE_COMPOSITION_API_VERSION = 'composition.headways.dev/v1' as const;

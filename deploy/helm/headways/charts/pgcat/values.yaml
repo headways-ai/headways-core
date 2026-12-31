@@ -1,0 +1,128 @@
+replicaCount: 2
+
+nameOverride: ''
+fullnameOverride: ''
+partOf: 'core'
+
+image:
+  repository: ghcr.io/postgresml/pgcat
+  tag: 'v1.2.0'
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ''
+  annotations: {}
+
+externalSecrets:
+  # Disabled by default; set enabled and every source explicitly when an
+  # External Secrets operator store is available.
+  enabled: false
+  secretName: ''
+  storeRef:
+    # Required when externalSecrets.enabled is true; no store is assumed.
+    name: ''
+    kind: ClusterSecretStore
+  adminPasswordKey: ''
+
+secrets:
+  # Optional pre-created Secret holding PGCAT_ADMIN_PASSWORD and each pool
+  # user's passwordEnvVar. When empty the chart references its generated
+  # <fullname>-secrets name.
+  existingSecret: ''
+
+service:
+  type: ClusterIP
+  port: 6432
+  targetPort: 6432
+  annotations: {}
+  loadBalancerSourceRanges: []
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800
+
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+
+terminationGracePeriodSeconds: 30
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 65
+
+cloudSqlProxy:
+  # Disabled by default; set enabled and instanceConnectionName explicitly for
+  # the Cloud SQL Auth Proxy sidecar.
+  enabled: false
+  image: gcr.io/cloud-sql-connectors/cloud-sql-proxy
+  tag: '2.14.2'
+  usePrivateIp: true
+  port: 5432
+  # Required when cloudSqlProxy.enabled is true.
+  instanceConnectionName: ''
+  resources: {}
+
+networkPolicy:
+  enabled: true
+  # Explicit operator-supplied NetworkPolicy peers for the PgCat port. Empty
+  # (the default) renders no ingress sources, which denies all ingress.
+  ingressPeers: []
+  # Optional Prometheus metrics ingress peers; only rendered when
+  # pgcat.enablePrometheusExporter is true. Empty leaves the metrics port closed.
+  metricsIngressPeers: []
+
+# PgCat-specific configuration
+pgcat:
+  port: 6432
+
+  # Connection settings (milliseconds)
+  connectTimeout: 10000
+  idleTimeout: 30000
+  idleClientInTransactionTimeout: 20000
+  serverLifetime: 86400000 # 24 hours
+  shutdownTimeout: 60000
+
+  # Health checks (milliseconds)
+  healthcheckDelay: 3000
+  healthcheckTimeout: 5000
+
+  # TCP keepalive
+  tcpKeepalivesCount: 5
+  tcpKeepalivesIdle: 5
+  tcpKeepalivesInterval: 5
+
+  # Performance
+  workerThreads: 4
+  minPoolSize: 5
+
+  # Logging
+  logClientConnections: true
+  logClientDisconnections: true
+
+  # Metrics (disabled by default)
+  enablePrometheusExporter: false
+  prometheusExporterPort: 9930
+
+  # Admin interface
+  adminUsername: 'pgcatadmin'
+
+  # Pool configuration
+  pool:
+    name: 'core'
+    database: 'core'
+    username: 'core_service'
+    mode: 'transaction'
+    defaultRole: 'any'
+    size: 16
+    minSize: 5
+    statementTimeout: 30000
+    preparedStatements: false
+    preparedStatementsCacheSize: 0
+    # Each user needs username, passwordEnvVar and passwordSecretKey (when
+    # externalSecrets.enabled) plus pool sizes.
+    users: []
