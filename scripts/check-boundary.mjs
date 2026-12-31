@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { posix, resolve } from 'node:path';
 
 const rootFiles = new Set(
-  `.dockerignore .gitignore .helmignore .prettierignore .prettierrc
+  `.dockerignore .github/workflows/ci.yml .gitignore .helmignore .prettierignore .prettierrc
   .terraformignore .vscode/settings.json AGENTS.md CODE_OF_CONDUCT.md CONTRIBUTING.md
   CONVENTIONS.md DESIGN.md GLOSSARY.md GOVERNANCE.md LICENSE LICENSE-MIT NOTICE README.md
   SECURITY.md SUPPORT.md THIRD_PARTY_NOTICES.md TRADEMARKS.md package.json

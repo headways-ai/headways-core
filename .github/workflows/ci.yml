@@ -1,0 +1,104 @@
+name: Core CI
+
+on:
+  push:
+    branches:
+      - main
+      - 008-m24-core
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.30.2
+          run_install: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Boundary, licensing, classification, and docs-assets gates
+        run: |
+          node scripts/check-boundary.mjs
+          node --test scripts/check-boundary.test.mjs
+          node scripts/check-licensing.mjs
+          node scripts/check-classification.mjs
+          node scripts/check-docs-assets.mjs
+
+      - name: Live Helm lint and template checks
+        run: |
+          helm version --short
+          helm lint deploy/helm/headways
+          helm template headways deploy/helm/headways > /dev/null
+          for chart in worker egress-gateway agent-runner; do
+            helm lint "deploy/helm/headways/charts/${chart}"
+            helm template "${chart}" "deploy/helm/headways/charts/${chart}" > /dev/null
+          done
+
+      - name: Offline chart and Dockerfile policy tests
+        run: |
+          node --test deploy/tests/portable-charts-wave7.test.mjs
+          node --test deploy/tests/dockerfiles.test.mjs
+
+      - name: Build, type-check, lint, and test Core packages and apps
+        run: |
+          pnpm --filter @headways/db type-check
+          pnpm --filter @headways/db lint
+          pnpm --filter @headways/db test
+          pnpm --filter @headways/auth type-check
+          pnpm --filter @headways/auth lint
+          pnpm --filter @headways/auth test
+          pnpm --filter @headways/deployment-mode build
+          pnpm --filter @headways/deployment-mode type-check
+          pnpm --filter @headways/deployment-mode lint
+          pnpm --filter @headways/deployment-mode test
+          pnpm --filter @headways/api build
+          pnpm --filter @headways/api type-check
+          pnpm --filter @headways/api lint
+          pnpm --filter @headways/api test
+          pnpm --filter @headways/worker build
+          pnpm --filter @headways/worker type-check
+          pnpm --filter @headways/worker lint
+          pnpm --filter @headways/worker test
+          pnpm --filter @headways/ingest build
+          pnpm --filter @headways/ingest type-check
+          pnpm --filter @headways/ingest lint
+          pnpm --filter @headways/ingest test
+          pnpm --filter @headways/web build
+          pnpm --filter @headways/web type-check
+          pnpm --filter @headways/web lint
+          pnpm exec vitest run apps/agent-runner/src/
+          pnpm exec vitest run apps/egress-gateway/src/
+
+      - name: Acceptance and contract suites
+        run: |
+          pnpm exec vitest run \
+            tests/acceptance/core-runner-api-egress-e2e.test.ts \
+            tests/acceptance/core-web-ui-routes.test.ts \
+            tests/acceptance/core-database-baseline.test.ts \
+            tests/acceptance/core-webhook-outbox.test.ts \
+            tests/acceptance/core-egress-allowlist-db.test.ts \
+            tests/acceptance/core-otel-admin.test.ts \
+            tests/acceptance/core-bootstrap-claim-acceptance.test.ts \
+            tests/acceptance/core-worker-artifact.test.ts \
+            tests/contracts/
