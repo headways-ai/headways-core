@@ -2,7 +2,7 @@ import { createLocalAuth } from '@headways/auth/local-auth';
 import { PrismaClient } from '@headways/db/schema';
 import { emailPasswordLoginEnabled, serverEnv } from './env.server.js';
 
-const prisma = new PrismaClient();
+export const prisma = new PrismaClient();
 
 export const auth = createLocalAuth({
   prisma,

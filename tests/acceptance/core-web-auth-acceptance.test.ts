@@ -47,13 +47,19 @@ function source(path: string): string {
 }
 
 describe('stock web auth runtime boundary', () => {
-  it('mounts only the pinned auth and health routes and a structural React Router document root', () => {
+  it('mounts only the pinned Core OSS routes and a structural React Router document root', () => {
     const routes = source('app/routes.ts');
+    expect(routes).toContain("index('routes/_index.tsx')");
+    expect(routes).toContain("route('login', 'routes/login.tsx')");
+    expect(routes).toContain("route('logout', 'routes/logout.tsx')");
+    expect(routes).toContain("route('bootstrap', 'routes/bootstrap.tsx')");
+    expect(routes).toContain("route('settings/workspace', 'routes/settings.workspace.tsx')");
+    expect(routes).toContain("route('settings/webhooks', 'routes/settings.webhooks.tsx')");
+    expect(routes).toContain("route('settings/otel', 'routes/settings.otel.tsx')");
     expect(routes).toContain("route('api/auth/*', 'routes/api.auth.$.tsx')");
     expect(routes).toContain("route('health', 'routes/health.tsx')");
-    expect(routes.match(/\broute\(/g)).toHaveLength(2);
-    expect(routes).not.toMatch(/\bindex\(/);
-    expect(routes).not.toMatch(/\blogin\b|\bsignup\b|\bonboarding\b|\baccept-invite\b/);
+    expect(routes.match(/\broute\(/g)).toHaveLength(8);
+    expect(routes).not.toMatch(/\bsignup\b|\bonboarding\b|\baccept-invite\b/);
 
     const route = source('app/routes/api.auth.$.tsx');
     expect(route).toContain('auth.handler(request)');
@@ -896,7 +902,7 @@ runtimeDescribe('web auth runtime: real build and server over shipping Prisma', 
       expect(read.status).toBe(200);
       expect(((await read.json()) as { user?: { email: string } } | null)?.user?.email).toBe(email);
 
-      for (const path of ['/login', '/api/org/switch']) {
+      for (const path of ['/api/org/switch']) {
         const response = await http(server, path);
         expect(response.status, path).toBe(404);
       }
