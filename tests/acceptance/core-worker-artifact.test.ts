@@ -25,7 +25,9 @@ const workerExports = [
   'WebhookCredentialConfigurationError',
   'WebhookCredentialDecryptError',
   'assertWebhookCredentialConfiguration',
+  'createWorkerLoop',
   'decryptWebhookEndpointSecret',
+  'drainOtelBatch',
   'drainWebhookOutbox',
   'encryptWebhookEndpointSecret',
 ];
