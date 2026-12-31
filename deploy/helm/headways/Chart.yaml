@@ -18,3 +18,12 @@ dependencies:
   - name: web
     version: 0.1.0
     condition: web.enabled
+  - name: worker
+    version: 0.1.0
+    condition: worker.enabled
+  - name: egress-gateway
+    version: 0.1.0
+    condition: egress-gateway.enabled
+  - name: agent-runner
+    version: 0.1.0
+    condition: agent-runner.enabled
