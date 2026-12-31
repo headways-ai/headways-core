@@ -24,6 +24,16 @@ import {
 } from './identity/config.js';
 import { createIdentityReceiverRoutes, IDENTITY_RECEIVER_BASE_PATH } from './identity/routes.js';
 import { createOrgAdminGuard } from './middleware/org-admin.js';
+import {
+  createOtelAdminRoutes,
+  OTEL_ADMIN_BASE_PATH,
+  type OtelAdminRoutesConfig,
+} from './otel/routes.js';
+import {
+  createRunRuntimeRoutes,
+  RUN_RUNTIME_BASE_PATH,
+  type CoreRunRuntimeApiConfig,
+} from './runs/routes.js';
 import { createWebhookAdminRoutes, WEBHOOK_ADMIN_BASE_PATH } from './webhooks/routes.js';
 
 export type CoreApiAppOptions = {
@@ -34,6 +44,8 @@ export type CoreApiAppOptions = {
   identityReceiver?: IdentityReceiverApiConfig;
   bootstrapClaim?: BootstrapClaimApiConfig;
   webhookAdmin?: WebhookAdminApiConfig;
+  otelAdmin?: (OtelAdminRoutesConfig & { enabled: true }) | { enabled: false };
+  runRuntime?: CoreRunRuntimeApiConfig;
 };
 
 export function createCoreApiApp(options: CoreApiAppOptions): Hono {
@@ -99,6 +111,17 @@ export function createCoreApiApp(options: CoreApiAppOptions): Hono {
         }),
         capabilityGate: webhookAdmin.capabilityGate,
       }),
+    );
+  }
+
+  if (options.runRuntime?.enabled) {
+    app.route(RUN_RUNTIME_BASE_PATH, createRunRuntimeRoutes(options.runRuntime));
+  }
+
+  if (options.otelAdmin?.enabled) {
+    app.route(
+      OTEL_ADMIN_BASE_PATH,
+      createOtelAdminRoutes({ prisma: options.prisma, config: options.otelAdmin }),
     );
   }
 

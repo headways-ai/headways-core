@@ -99,6 +99,7 @@ describe('Core database shipping baseline', () => {
       '20261228120000_hosted_identity_adapter',
       '20261229090000_webhook_endpoint_deliveries',
       '20261231000000_core_connector_egress_catalog',
+      '20261231060000_core_otel_export_config',
     ]);
 
     const installation = readFileSync(

@@ -173,6 +173,7 @@ model Organization {
   webhookDeliveries         WebhookDelivery[]          @relation("WebhookDeliveryOrg")
   orgConnectors             OrgConnector[]
   connections               Connection[]
+  otelExportConfig          OtelExportConfig?          @relation("OtelExportConfigOrg")
 
   @@index([ownerId])
   @@map("organizations")
@@ -446,4 +447,19 @@ model Connection {
   @@index([organizationId])
   @@index([organizationId, connectorKey, identity])
   @@map("connections")
+}
+
+model OtelExportConfig {
+  id               String   @id @default(cuid()) @map("id")
+  organizationId   String   @unique @map("organization_id")
+  endpointUrl      String   @map("endpoint_url")
+  headersEncrypted String?  @map("headers_encrypted")
+  enabled          Boolean  @default(true) @map("enabled")
+  sampleRate       Float    @default(1.0) @map("sample_rate")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation("OtelExportConfigOrg", fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("otel_export_configs")
 }

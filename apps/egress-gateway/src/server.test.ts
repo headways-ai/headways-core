@@ -5,6 +5,8 @@ import {
   mintEgressProxyTicket,
   type EgressProxyTicketClaims,
 } from '../../../packages/auth/src/egress-proxy-ticket.js';
+import { mintConnectionHandle } from '../../../packages/auth/src/connection-handle.js';
+import { makeHttpEgressClient } from '../../agent-runner/src/egress-client.js';
 import {
   __resetAllowListCache,
   configureAllowListStore,
@@ -13,6 +15,8 @@ import {
   STATIC_ALLOWED_HOSTS,
   type AllowListStore,
 } from './allow-list.js';
+import { EgressLimiter } from './agent-run-limits.js';
+import { createEgressForwarder } from './forward.js';
 import {
   createCoreEgressGatewayServer,
   type CoreEgressGatewayListenOptions,
@@ -598,5 +602,158 @@ describe('createCoreEgressGatewayServer — lifecycle', () => {
 
     await gateway.close();
     expect((await getAllowedHosts()).has('mcp.asana.com')).toBe(true);
+  });
+});
+
+describe('createCoreEgressGatewayServer — opt-in POST /v1/egress/forward', () => {
+  it('returns 405 for non-POST methods when forwardHandler is configured', async () => {
+    const forwardHandler = createEgressForwarder({
+      verifyRunAuth: () => ({ ok: false }),
+      authorizeConnection: () => false,
+      resolveCredential: () => null,
+      limiter: new EgressLimiter(),
+    });
+    const { port } = await startGateway({ forwardHandler });
+    const res = await request(port, 'GET', '/v1/egress/forward');
+    expect(res.statusCode).toBe(405);
+    expect(res.headers.allow).toBe('POST');
+  });
+
+  it('forwards makeHttpEgressClient end-to-end and injects credential without exposing it to the runner', async () => {
+    const injectedToken = 'upstream-only-secret-token-xyz';
+    let seenUpstreamAuth: string | undefined;
+    let seenUpstreamBody = '';
+    const upstream = http.createServer((req, res) => {
+      seenUpstreamAuth = req.headers.authorization;
+      req.setEncoding('utf8');
+      req.on('data', (chunk: string) => {
+        seenUpstreamBody += chunk;
+      });
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ upstream: 'ok', method: req.method, path: req.url }));
+      });
+    });
+    const upstreamPort = await listen(upstream);
+
+    const forwardHandler = createEgressForwarder({
+      verifyRunAuth: (token) =>
+        token === 'runner-jwt-1'
+          ? {
+              ok: true,
+              claims: { runId: 'run-e2e', principalUserId: 'user-e2e', orgId: 'org-e2e' },
+            }
+          : { ok: false },
+      authorizeConnection: (ctx) => ctx.connectionId === 'conn-e2e',
+      resolveCredential: (ctx) =>
+        ctx.connectionId === 'conn-e2e' ? { value: injectedToken, scheme: 'Bearer' } : null,
+      limiter: new EgressLimiter(),
+      policy: { allowLoopbackHttpForTests: true },
+    });
+
+    const { port } = await startGateway({ forwardHandler });
+    const client = makeHttpEgressClient({
+      runJwt: 'runner-jwt-1',
+      baseUrl: `http://127.0.0.1:${port}`,
+      timeoutMs: 5_000,
+    });
+    const handle = mintConnectionHandle(
+      {
+        runId: 'run-e2e',
+        connectionId: 'conn-e2e',
+        principalUserId: 'user-e2e',
+        orgId: 'org-e2e',
+      },
+      { secret: SECRET },
+    );
+
+    const result = await client.forward({
+      connectionHandle: handle,
+      requestingUserId: 'user-e2e',
+      request: {
+        method: 'POST',
+        url: `http://127.0.0.1:${upstreamPort}/v1/messages`,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ hello: 'world' }),
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.status).toBe(200);
+      expect(parseJson(result.body)).toEqual({
+        upstream: 'ok',
+        method: 'POST',
+        path: '/v1/messages',
+      });
+    }
+    expect(seenUpstreamAuth).toBe(`Bearer ${injectedToken}`);
+    expect(seenUpstreamBody).toBe(JSON.stringify({ hello: 'world' }));
+    expect(JSON.stringify(result)).not.toContain(injectedToken);
+
+    // Health and readiness stay available on the same listener.
+    const health = await request(port, 'GET', '/health');
+    expect(health.statusCode).toBe(200);
+  });
+
+  it('fails closed through makeHttpEgressClient on invalid auth, mismatched handle, and unauthorized connection', async () => {
+    const injectedToken = 'must-never-leak-token';
+    const resolveCredential = vi.fn(() => ({ value: injectedToken }));
+    const forwardHandler = createEgressForwarder({
+      verifyRunAuth: (token) =>
+        token === 'runner-jwt-1'
+          ? {
+              ok: true,
+              claims: { runId: 'run-e2e', principalUserId: 'user-e2e', orgId: 'org-e2e' },
+            }
+          : { ok: false, reason: 'bad token' },
+      authorizeConnection: (ctx) => ctx.connectionId !== 'conn-denied',
+      resolveCredential,
+      limiter: new EgressLimiter(),
+      policy: { allowLoopbackHttpForTests: true },
+    });
+    const { port } = await startGateway({ forwardHandler });
+
+    const badAuthClient = makeHttpEgressClient({
+      runJwt: 'wrong-jwt',
+      baseUrl: `http://127.0.0.1:${port}`,
+      timeoutMs: 5_000,
+    });
+    const authRes = await badAuthClient.forward({
+      connectionHandle: mintConnectionHandle(
+        { runId: 'run-e2e', connectionId: 'conn-1', principalUserId: 'user-e2e' },
+        { secret: SECRET },
+      ),
+      requestingUserId: 'user-e2e',
+      request: { method: 'GET', url: 'https://api.example.com/v1/x', headers: {} },
+    });
+    expect(authRes).toMatchObject({ ok: false, code: 'AUTHORIZATION_DENIED' });
+
+    const okClient = makeHttpEgressClient({
+      runJwt: 'runner-jwt-1',
+      baseUrl: `http://127.0.0.1:${port}`,
+      timeoutMs: 5_000,
+    });
+    const mismatchRes = await okClient.forward({
+      connectionHandle: mintConnectionHandle(
+        { runId: 'run-other', connectionId: 'conn-1', principalUserId: 'user-e2e' },
+        { secret: SECRET },
+      ),
+      requestingUserId: 'user-e2e',
+      request: { method: 'GET', url: 'https://api.example.com/v1/x', headers: {} },
+    });
+    expect(mismatchRes).toMatchObject({ ok: false, code: 'HANDLE_INVALID' });
+
+    const deniedRes = await okClient.forward({
+      connectionHandle: mintConnectionHandle(
+        { runId: 'run-e2e', connectionId: 'conn-denied', principalUserId: 'user-e2e' },
+        { secret: SECRET },
+      ),
+      requestingUserId: 'user-e2e',
+      request: { method: 'GET', url: 'https://api.example.com/v1/x', headers: {} },
+    });
+    expect(deniedRes).toMatchObject({ ok: false, code: 'USE_DENIED' });
+    expect(resolveCredential).not.toHaveBeenCalled();
+    expect(JSON.stringify([authRes, mismatchRes, deniedRes])).not.toContain(injectedToken);
   });
 });

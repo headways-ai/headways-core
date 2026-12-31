@@ -61,6 +61,9 @@ const appFiles = new Set([
   'apps/api/src/identity/routes.ts',
   'apps/api/src/index.ts',
   'apps/api/src/middleware/org-admin.ts',
+  'apps/api/src/otel/routes.ts',
+  'apps/api/src/runs/funding.ts',
+  'apps/api/src/runs/routes.ts',
   'apps/api/src/webhooks/routes.ts',
   'apps/api/test/capabilities.test.ts',
   'apps/api/test/capability-gate.test.ts',
@@ -68,6 +71,8 @@ const appFiles = new Set([
   'apps/api/test/control-plane-auth.test.ts',
   'apps/api/test/health.test.ts',
   'apps/api/test/identity-routes.test.ts',
+  'apps/api/test/otel-routes.test.ts',
+  'apps/api/test/runs-routes.test.ts',
   'apps/api/test/webhooks-routes.test.ts',
   'apps/api/tsconfig.json',
   'apps/api/tsup.config.ts',
@@ -83,6 +88,8 @@ const appFiles = new Set([
   'apps/egress-gateway/src/audit.test.ts',
   'apps/egress-gateway/src/connect-proxy.ts',
   'apps/egress-gateway/src/connect-proxy.test.ts',
+  'apps/egress-gateway/src/forward.ts',
+  'apps/egress-gateway/src/forward.test.ts',
   'apps/egress-gateway/src/handle-resolver.ts',
   'apps/egress-gateway/src/handle-resolver.test.ts',
   'apps/egress-gateway/src/server.ts',
@@ -158,6 +165,7 @@ const reviewedMigrationPaths = new Set([
   'packages/db/prisma/migrations/20261228120000_hosted_identity_adapter/migration.sql',
   'packages/db/prisma/migrations/20261229090000_webhook_endpoint_deliveries/migration.sql',
   'packages/db/prisma/migrations/20261231000000_core_connector_egress_catalog/migration.sql',
+  'packages/db/prisma/migrations/20261231060000_core_otel_export_config/migration.sql',
 ]);
 
 function restrictedPath(path, root) {

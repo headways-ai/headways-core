@@ -41,6 +41,7 @@ const expectedMigrations = [
   '20261228120000_hosted_identity_adapter',
   '20261229090000_webhook_endpoint_deliveries',
   migrationName,
+  '20261231060000_core_otel_export_config',
 ];
 const EXCLUDED_TABLES = [
   'billing_subscriptions',

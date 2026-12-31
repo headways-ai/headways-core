@@ -1,19 +1,28 @@
 /**
- * Standalone Core egress-gateway HTTP/CONNECT server (T202k-S7).
+ * Standalone Core egress-gateway HTTP/CONNECT server (T202k-S7 / T202k-S8).
  *
  * One `node:http` listener serves the unauthenticated health/readiness probes
- * (`GET /health`, `GET /readyz`) and the transport-blind L4 CONNECT proxy. This
- * bounded slice stops at probes and CONNECT tunneling: there is no forward,
- * Slack-verify, credential-injection or TLS surface here, and no process
- * entrypoint.
+ * (`GET /health`, `GET /readyz`), the transport-blind L4 CONNECT proxy, and
+ * (when explicitly opted in via `forwardHandler`) `POST /v1/egress/forward`.
+ * When `forwardHandler` is omitted, `/v1/egress/forward` returns `404`.
+ * There is no Slack-verify surface, TLS termination, or process entrypoint here.
  */
 import http from 'node:http';
 import type { Socket } from 'node:net';
 import { configureAllowListStore, type AllowListStore } from './allow-list.js';
 import { createConnectProxy, type ConnectProxyDeps } from './connect-proxy.js';
+import {
+  FORWARD_PATH,
+  forwardStatusCode,
+  type EgressForwarder,
+  type ForwardRequest,
+} from './forward.js';
 
 export const HEALTH_PATH = '/health';
 export const READYZ_PATH = '/readyz';
+export { FORWARD_PATH };
+
+const DEFAULT_MAX_FORWARD_REQUEST_BYTES = 10 * 1024 * 1024;
 
 /**
  * Optional readiness probe (for example a database ping). Throwing/rejecting or
@@ -31,6 +40,13 @@ export type CoreEgressGatewayServerOptions = {
   /** Forwarded to `createConnectProxy` for ticket auth, allow-list, revalidation and test seams. */
   connectProxyDeps?: ConnectProxyDeps;
   checkReady?: ReadinessCheck;
+  /**
+   * Optional egress forwarder mounted on `POST /v1/egress/forward`.
+   * Default-off: omitting this option leaves `/v1/egress/forward` returning 404.
+   */
+  forwardHandler?: EgressForwarder | null;
+  /** Max accepted JSON request body bytes on `POST /v1/egress/forward`. */
+  maxForwardRequestBytes?: number;
 };
 
 export type CoreEgressGatewayListenOptions = {
@@ -64,7 +80,7 @@ function requestPathname(url: string | undefined): string | null {
 function sendJson(
   res: http.ServerResponse,
   statusCode: number,
-  body: Record<string, unknown>,
+  body: unknown,
   headers: Record<string, string> = {},
 ): void {
   if (res.headersSent || res.writableEnded || res.destroyed) return;
@@ -77,12 +93,66 @@ function sendJson(
   res.end(payload);
 }
 
+async function readJsonBody(
+  req: http.IncomingMessage,
+  maxBytes: number,
+): Promise<{ ok: true; value: unknown } | { ok: false; status: number; reason: string }> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.byteLength;
+    if (total > maxBytes) {
+      req.resume();
+      return { ok: false, status: 413, reason: `request body exceeded ${maxBytes} bytes` };
+    }
+    chunks.push(buf);
+  }
+  const raw = Buffer.concat(chunks, total).toString('utf8');
+  if (!raw.trim()) {
+    return { ok: false, status: 400, reason: 'request body must be valid JSON' };
+  }
+  try {
+    return { ok: true, value: JSON.parse(raw) as unknown };
+  } catch {
+    return { ok: false, status: 400, reason: 'request body must be valid JSON' };
+  }
+}
+
 async function handleRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   checkReady: ReadinessCheck | undefined,
+  forwardHandler: EgressForwarder | null | undefined,
+  maxForwardRequestBytes: number,
 ): Promise<void> {
   const pathname = requestPathname(req.url);
+  if (pathname === FORWARD_PATH) {
+    if (!forwardHandler) {
+      sendJson(res, 404, { error: 'not_found' });
+      return;
+    }
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
+      return;
+    }
+    const parsed = await readJsonBody(req, maxForwardRequestBytes);
+    if (!parsed.ok) {
+      sendJson(res, parsed.status, {
+        ok: false,
+        code: 'BAD_REQUEST',
+        reason: parsed.reason,
+      });
+      return;
+    }
+    const authHeader =
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+    const result = await forwardHandler.forward(parsed.value as ForwardRequest, {
+      ...(authHeader !== undefined ? { authorization: authHeader } : {}),
+    });
+    sendJson(res, forwardStatusCode(result), result);
+    return;
+  }
   if (pathname !== HEALTH_PATH && pathname !== READYZ_PATH) {
     sendJson(res, 404, { error: 'not_found' });
     return;
@@ -108,7 +178,13 @@ async function handleRequest(
 export function createCoreEgressGatewayServer(
   options: CoreEgressGatewayServerOptions = {},
 ): CoreEgressGatewayServer {
-  const { allowListStore, connectProxyDeps, checkReady } = options;
+  const {
+    allowListStore,
+    connectProxyDeps,
+    checkReady,
+    forwardHandler,
+    maxForwardRequestBytes = DEFAULT_MAX_FORWARD_REQUEST_BYTES,
+  } = options;
 
   // The CONNECT factory owns the listener's 'connect' handler and tunnel state;
   // its plain-HTTP 405 handler is replaced by the probe router so the same
@@ -116,7 +192,7 @@ export function createCoreEgressGatewayServer(
   const server = createConnectProxy(connectProxyDeps);
   server.removeAllListeners('request');
   server.on('request', (req, res) => {
-    void handleRequest(req, res, checkReady).catch(() => {
+    void handleRequest(req, res, checkReady, forwardHandler, maxForwardRequestBytes).catch(() => {
       if (!res.headersSent && !res.destroyed) {
         sendJson(res, 500, { error: 'internal_error' });
       } else {

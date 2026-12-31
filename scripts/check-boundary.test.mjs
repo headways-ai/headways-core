@@ -652,6 +652,8 @@ test('accepts only the exact isolated egress-gateway policy slice paths', () => 
   writeFile(root, 'apps/egress-gateway/src/audit.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/connect-proxy.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/connect-proxy.test.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/forward.ts', 'export {};\n');
+  writeFile(root, 'apps/egress-gateway/src/forward.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/handle-resolver.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/handle-resolver.test.ts', 'export {};\n');
   writeFile(root, 'apps/egress-gateway/src/server.ts', 'export {};\n');
@@ -671,6 +673,7 @@ test('allows only the reviewed Prisma migration paths, not other SQL files', () 
     '20261228120000_hosted_identity_adapter',
     '20261229090000_webhook_endpoint_deliveries',
     '20261231000000_core_connector_egress_catalog',
+    '20261231060000_core_otel_export_config',
   ]) {
     writeFile(root, `${migrations}/${name}/migration.sql`, 'CREATE TABLE sample (id integer);\n');
   }

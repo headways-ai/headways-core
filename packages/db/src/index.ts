@@ -36,3 +36,9 @@ export {
 export type { WebhookEndpointPublic, WebhookDeliveryHistoryRow } from './webhook-endpoints.js';
 export { createPrismaAllowListStore, isOrgConnectorEnabled } from './egress-allow-list-store.js';
 export type { AllowListConnectorRow, EgressAllowListStore } from './egress-allow-list-store.js';
+export {
+  getOtelExportConfig,
+  upsertOtelExportConfig,
+  deleteOtelExportConfig,
+} from './otel-config.js';
+export type { OtelExportConfigPublic, UpsertOtelExportConfigInput } from './otel-config.js';

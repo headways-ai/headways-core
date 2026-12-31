@@ -7,6 +7,9 @@ const dbClaimSource = fileURLToPath(
 const dbWebhookEndpointsSource = fileURLToPath(
   new URL('../../packages/db/src/webhook-endpoints.ts', import.meta.url),
 );
+const dbOtelConfigSource = fileURLToPath(
+  new URL('../../packages/db/src/otel-config.ts', import.meta.url),
+);
 const deploymentBootstrapSource = fileURLToPath(
   new URL('../../packages/deployment-mode/src/bootstrap.ts', import.meta.url),
 );
@@ -40,6 +43,9 @@ export default defineConfig({
           }
           if (args.importer.includes('/apps/api/src/webhooks/')) {
             return { path: dbWebhookEndpointsSource };
+          }
+          if (args.importer.includes('/apps/api/src/otel/')) {
+            return { path: dbOtelConfigSource };
           }
           // The identity receiver route uses the generated Prisma client
           // through its schema entry. Keep that generated client external in

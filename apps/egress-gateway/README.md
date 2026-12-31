@@ -1,14 +1,15 @@
-# Egress gateway (bounded pure-policy and HTTP/CONNECT runtime slice)
+# Egress gateway (bounded pure-policy, HTTP/CONNECT, and opt-in forward slice)
 
 This directory is currently a **source-only isolated slice**, not the full
 egress gateway application. It has no package manifest, is not in the pnpm
-workspace, and is not wired into `forward.ts`, a process entrypoint, credential
-injection or any default path. The slice carries the pure policy helpers and the
-standalone runtime modules (handle verification, injectable allow-list, the L4
-CONNECT proxy factory and the standalone HTTP/CONNECT server factory, with real
-loopback TCP tests). The full gateway still requires the DB-backed connector
-policy, credential resolution/forwarding, the `/v1/egress/forward` route and
-Slack verification; those items are not claimed here.
+workspace, and has no process entrypoint or default credential-forwarding wiring.
+The slice carries the pure policy helpers and the standalone runtime modules
+(handle verification, injectable allow-list, the L4 CONNECT proxy factory, the
+standalone HTTP/CONNECT server factory, and the opt-in `forward.ts` factory
+mounted on `POST /v1/egress/forward` only when `forwardHandler` is supplied;
+omitting it preserves `404`). The full gateway still requires DB-backed
+connector policy, SpiceDB/run-liveness authorization, OAuth refresh, Slack
+verification and a production entrypoint; those items are not claimed here.
 
 ## What is here
 
@@ -165,10 +166,13 @@ from this slice.
   import any `@headways/*` workspace package specifier, does not import
   `@headways/enterprise-identity` or any proprietary SDK, and adds no manifest
   dependency or lockfile change.
-- **Not a T202/T202k completion claim.** Agent-runner wiring, the model broker,
-  the `/v1/egress/forward` route, DB-backed policy and store wiring, sandbox
-  integration and deployment qualification remain open. The S7 server is a
-  standalone factory only, not a production entrypoint.
+- **Not a T202/T202k completion claim.** `src/forward.ts` provides a fail-closed,
+  seam-injected forwarder (`createEgressForwarder`, `createSecretStoreCredentialResolver`,
+  `forwardStatusCode`, `hostAllowed`) and `src/server.ts` mounts it on
+  `POST /v1/egress/forward` only when `forwardHandler` is explicitly provided
+  (default-off `404` otherwise). DB-backed policy and store wiring, SpiceDB
+  `use`-checks, OAuth token refresh, sandbox integration, and a production
+  entrypoint remain open.
 - **Inherited policy and runtime limitations.** The extracted modules keep the
   pinned behavior: address checks operate on literal strings and never resolve
   DNS; only dotted IPv4-mapped IPv6 (`::ffff:a.b.c.d`) is normalized and
