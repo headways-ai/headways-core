@@ -5,10 +5,11 @@ import { createRequire } from 'node:module';
 import { posix, resolve } from 'node:path';
 
 const rootFiles = new Set(
-  `.dockerignore .github/workflows/ci.yml .gitignore .helmignore .prettierignore .prettierrc
+  `.dockerignore .github/workflows/ci.yml .github/workflows/publication-audit.yml
+  .github/workflows/release-build.yml .gitignore .helmignore .prettierignore .prettierrc
   .terraformignore .vscode/settings.json AGENTS.md CODE_OF_CONDUCT.md CONTRIBUTING.md
   CONVENTIONS.md DESIGN.md GLOSSARY.md GOVERNANCE.md LICENSE LICENSE-MIT NOTICE README.md
-  SECURITY.md SUPPORT.md THIRD_PARTY_NOTICES.md TRADEMARKS.md package.json
+  SECURITY.md SUPPORT.md THIRD_PARTY_NOTICES.md TRADEMARKS.md compose.yaml package.json
   pnpm-lock.yaml pnpm-workspace.yaml turbo.json`.split(/\s+/),
 );
 const rootDirs = new Set(['config', 'contracts', 'deploy', 'docs', 'packages', 'scripts', 'tests']);
@@ -63,6 +64,8 @@ const appFiles = new Set([
   'apps/api/src/index.ts',
   'apps/api/src/middleware/org-admin.ts',
   'apps/api/src/otel/routes.ts',
+  'apps/api/src/routes/control-plane/organizations.ts',
+  'apps/api/src/routes/installation/execution-stop.ts',
   'apps/api/src/runs/funding.ts',
   'apps/api/src/runs/routes.ts',
   'apps/api/src/webhooks/routes.ts',
@@ -143,6 +146,7 @@ const appFiles = new Set([
   'apps/worker/src/scheduler.ts',
   'apps/worker/src/webhook-credentials.ts',
   'apps/worker/src/webhook-delivery.ts',
+  'apps/worker/src/workflows/source-evaluation.ts',
   'apps/worker/test/scheduler.test.ts',
   'apps/worker/tsconfig.json',
   'apps/worker/tsup.config.ts',

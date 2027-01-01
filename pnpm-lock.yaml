@@ -532,6 +532,8 @@ importers:
         specifier: ^5.0.3
         version: 5.0.5(@opentelemetry/api@1.9.1)(@types/node@25.9.2)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@6.4.6(@types/node@25.9.2)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.22.4)(yaml@2.9.1))
 
+  packages/portable-archive: {}
+
   packages/release-manifest:
     devDependencies:
       '@headways/config':
