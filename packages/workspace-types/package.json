@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^4.3.3",
     "quickjs-emscripten-core": "^0.32.0",
     "zod": "^4.6.6"
   },
