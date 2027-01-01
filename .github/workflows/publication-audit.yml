@@ -47,24 +47,27 @@ jobs:
       - name: Run boundary, licensing, classification, docs-assets, and public-context gates
         run: |
           set -euo pipefail
-          mkdir -p audit-reports
-          node scripts/check-boundary.mjs --json | tee audit-reports/boundary.json
+          REPORT_DIR="${RUNNER_TEMP:-/tmp}/audit-reports"
+          mkdir -p "$REPORT_DIR"
+          node scripts/check-boundary.mjs --json | tee "$REPORT_DIR/boundary.json"
           node --test scripts/check-boundary.test.mjs
-          node scripts/check-licensing.mjs --json | tee audit-reports/licensing.json
+          node scripts/check-licensing.mjs --json | tee "$REPORT_DIR/licensing.json"
           node --test scripts/check-licensing.test.mjs
-          node scripts/check-classification.mjs --json | tee audit-reports/classification.json
+          node scripts/check-classification.mjs --json | tee "$REPORT_DIR/classification.json"
           node --test scripts/check-classification.test.mjs
-          node scripts/check-docs-assets.mjs --json | tee audit-reports/docs-assets.json
+          node scripts/check-docs-assets.mjs --json | tee "$REPORT_DIR/docs-assets.json"
           node --test scripts/check-docs-assets.test.mjs
-          node scripts/check-public-context.mjs --json | tee audit-reports/public-context.json
+          node scripts/check-public-context.mjs --json | tee "$REPORT_DIR/public-context.json"
           node --test scripts/check-public-context.test.mjs
 
       - name: Validate release evidence checker and tests (T185b)
         run: |
           set -euo pipefail
+          REPORT_DIR="${RUNNER_TEMP:-/tmp}/audit-reports"
+          mkdir -p "$REPORT_DIR"
           node --test tests/publication/release-evidence.test.ts
           if [[ -d docs/migration/evidence ]]; then
-            node scripts/publication/check-release-evidence.ts --dir docs/migration/evidence --json | tee audit-reports/release-evidence.json
+            node scripts/publication/check-release-evidence.ts --dir docs/migration/evidence --json | tee "$REPORT_DIR/release-evidence.json"
           fi
 
       - name: Scan tree for leaked secrets, private scopes, and prod endpoints
@@ -101,7 +104,9 @@ jobs:
             }
           }
 
-          fs.writeFileSync('audit-reports/secret-scan.json', JSON.stringify({ ok: findings.length === 0, findings }, null, 2) + '\n');
+          const reportDir = (process.env.RUNNER_TEMP || '/tmp') + '/audit-reports';
+          fs.mkdirSync(reportDir, { recursive: true });
+          fs.writeFileSync(reportDir + '/secret-scan.json', JSON.stringify({ ok: findings.length === 0, findings }, null, 2) + '\n');
           if (findings.length > 0) {
             console.error('Secret scan failed:', findings);
             process.exit(1);
@@ -131,5 +136,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: core-publication-audit-${{ github.run_id }}
-          path: audit-reports/
+          path: ${{ runner.temp }}/audit-reports/
           retention-days: 30

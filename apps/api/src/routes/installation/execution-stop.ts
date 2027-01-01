@@ -8,7 +8,7 @@ import {
   type ExecutionActorScope,
   type ExecutionApprovalStore,
   type PodRetirementObservation,
-} from '../../../../../packages/db/src/execution-approval.ts';
+} from '@headways/db';
 
 export type ExecutionStopAction = 'suspend' | 'status' | 'reconcile' | 're-enable';
 
