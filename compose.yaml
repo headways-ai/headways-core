@@ -1,0 +1,177 @@
+# Headways Core — Self-Hosted Single-Organization Stack
+#
+# Runs an independent, disconnected-capable OSS installation with zero private
+# registries and zero Headways-operated service dependencies. All external
+# provider endpoints (OIDC, model/semantic evaluator, email, object storage,
+# OTLP telemetry, webhooks) are parameterized via environment variables.
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-headways}
+      POSTGRES_USER: ${POSTGRES_USER:-headways}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-headways-local-dev-change-me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-headways} -d ${POSTGRES_DB:-headways}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - headways-internal
+
+  spicedb:
+    image: ${SPICEDB_IMAGE:-authzed/spicedb:v1.38.0}
+    restart: unless-stopped
+    command: serve
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPICEDB_GRPC_PRESHARED_KEY: ${SPICEDB_PRESHARED_KEY:-headways-local-spicedb-key-change-me}
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgres://${POSTGRES_USER:-headways}:${POSTGRES_PASSWORD:-headways-local-dev-change-me}@postgres:5432/${POSTGRES_DB:-headways}?sslmode=disable
+    healthcheck:
+      test: ["CMD-SHELL", "grpc_health_probe -addr=:50051 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - headways-internal
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      spicedb:
+        condition: service_started
+    ports:
+      - "${API_PORT:-3001}:3001"
+    environment:
+      HEADWAYS_INSTALLATION_MODE: self_hosted
+      HEADWAYS_DISCONNECTED: ${HEADWAYS_DISCONNECTED:-true}
+      DATABASE_URL: postgres://${POSTGRES_USER:-headways}:${POSTGRES_PASSWORD:-headways-local-dev-change-me}@postgres:5432/${POSTGRES_DB:-headways}?sslmode=disable
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_PRESHARED_KEY: ${SPICEDB_PRESHARED_KEY:-headways-local-spicedb-key-change-me}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      CONTROL_PLANE_API_ENABLED: "false"
+      IDENTITY_LOCAL_ACCOUNTS_ENABLED: ${IDENTITY_LOCAL_ACCOUNTS_ENABLED:-true}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      MODEL_PROVIDER_BASE_URL: ${MODEL_PROVIDER_BASE_URL:-}
+      OBJECT_STORAGE_PROVIDER: ${OBJECT_STORAGE_PROVIDER:-local}
+      OBJECT_STORAGE_ENDPOINT_URL: ${OBJECT_STORAGE_ENDPOINT_URL:-}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-headways-local}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-disabled}
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-}
+      EMAIL_HTTP_ENDPOINT_URL: ${EMAIL_HTTP_ENDPOINT_URL:-}
+      OTEL_EXPORT_ENABLED: ${OTEL_EXPORT_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-false}
+      WEBHOOK_DELIVERY_BASE_URL: ${WEBHOOK_DELIVERY_BASE_URL:-}
+    volumes:
+      - object_storage_data:/var/lib/headways/storage
+    networks:
+      - headways-internal
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      HEADWAYS_INSTALLATION_MODE: self_hosted
+      HEADWAYS_DISCONNECTED: ${HEADWAYS_DISCONNECTED:-true}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      API_INTERNAL_URL: http://api:3001
+      IDENTITY_LOCAL_ACCOUNTS_ENABLED: ${IDENTITY_LOCAL_ACCOUNTS_ENABLED:-true}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+    networks:
+      - headways-internal
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      spicedb:
+        condition: service_started
+      api:
+        condition: service_started
+    environment:
+      HEADWAYS_INSTALLATION_MODE: self_hosted
+      HEADWAYS_DISCONNECTED: ${HEADWAYS_DISCONNECTED:-true}
+      DATABASE_URL: postgres://${POSTGRES_USER:-headways}:${POSTGRES_PASSWORD:-headways-local-dev-change-me}@postgres:5432/${POSTGRES_DB:-headways}?sslmode=disable
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_PRESHARED_KEY: ${SPICEDB_PRESHARED_KEY:-headways-local-spicedb-key-change-me}
+      API_INTERNAL_URL: http://api:3001
+      MODEL_PROVIDER_BASE_URL: ${MODEL_PROVIDER_BASE_URL:-}
+      SEMANTIC_EVALUATOR_ENABLED: ${SEMANTIC_EVALUATOR_ENABLED:-false}
+      SEMANTIC_EVALUATOR_BASE_URL: ${SEMANTIC_EVALUATOR_BASE_URL:-}
+      SEMANTIC_EVALUATOR_TIMEOUT_MS: ${SEMANTIC_EVALUATOR_TIMEOUT_MS:-10000}
+      OTEL_EXPORT_ENABLED: ${OTEL_EXPORT_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-false}
+      WEBHOOK_DELIVERY_BASE_URL: ${WEBHOOK_DELIVERY_BASE_URL:-}
+    networks:
+      - headways-internal
+
+  egress-gateway:
+    build:
+      context: .
+      dockerfile: apps/egress-gateway/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HEADWAYS_INSTALLATION_MODE: self_hosted
+      HEADWAYS_DISCONNECTED: ${HEADWAYS_DISCONNECTED:-true}
+      DATABASE_URL: postgres://${POSTGRES_USER:-headways}:${POSTGRES_PASSWORD:-headways-local-dev-change-me}@postgres:5432/${POSTGRES_DB:-headways}?sslmode=disable
+      EGRESS_OUTBOUND_POLICY: deny-by-default
+    networks:
+      - headways-internal
+
+  ingest:
+    build:
+      context: .
+      dockerfile: apps/ingest/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      HEADWAYS_INSTALLATION_MODE: self_hosted
+      HEADWAYS_DISCONNECTED: ${HEADWAYS_DISCONNECTED:-true}
+      DATABASE_URL: postgres://${POSTGRES_USER:-headways}:${POSTGRES_PASSWORD:-headways-local-dev-change-me}@postgres:5432/${POSTGRES_DB:-headways}?sslmode=disable
+      API_INTERNAL_URL: http://api:3001
+      MESSAGING_ENABLED: ${MESSAGING_ENABLED:-false}
+      MESSAGING_WEBHOOK_BASE_URL: ${MESSAGING_WEBHOOK_BASE_URL:-}
+    networks:
+      - headways-internal
+
+volumes:
+  postgres_data:
+  object_storage_data:
+
+networks:
+  headways-internal:
+    driver: bridge

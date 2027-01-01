@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Core Publication Audit
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-publication-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publication-audit:
+    name: Boundary, license, classification, asset, context, secret, and evidence audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full history for tree/history checks
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.30.2
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run boundary, licensing, classification, docs-assets, and public-context gates
+        run: |
+          set -euo pipefail
+          REPORT_DIR="${RUNNER_TEMP:-/tmp}/audit-reports"
+          mkdir -p "$REPORT_DIR"
+          node scripts/check-boundary.mjs --json | tee "$REPORT_DIR/boundary.json"
+          node --test scripts/check-boundary.test.mjs
+          node scripts/check-licensing.mjs --json | tee "$REPORT_DIR/licensing.json"
+          node --test scripts/check-licensing.test.mjs
+          node scripts/check-classification.mjs --json | tee "$REPORT_DIR/classification.json"
+          node --test scripts/check-classification.test.mjs
+          node scripts/check-docs-assets.mjs --json | tee "$REPORT_DIR/docs-assets.json"
+          node --test scripts/check-docs-assets.test.mjs
+          node scripts/check-public-context.mjs --json | tee "$REPORT_DIR/public-context.json"
+          node --test scripts/check-public-context.test.mjs
+
+      - name: Validate release evidence checker and tests (T185b)
+        run: |
+          set -euo pipefail
+          REPORT_DIR="${RUNNER_TEMP:-/tmp}/audit-reports"
+          mkdir -p "$REPORT_DIR"
+          node --test tests/publication/release-evidence.test.ts
+          if [[ -d docs/migration/evidence ]]; then
+            node scripts/publication/check-release-evidence.ts --dir docs/migration/evidence --json | tee "$REPORT_DIR/release-evidence.json"
+          fi
+
+      - name: Scan tree for leaked secrets, private scopes, and prod endpoints
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+            .split('\0')
+            .filter(Boolean);
+
+          const rules = [
+            { id: 'PRIVATE_KEY_BLOCK', pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/ },
+            { id: 'GITHUB_TOKEN', pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b/ },
+            { id: 'AWS_ACCESS_KEY', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
+            { id: 'GCP_API_KEY', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+          ];
+
+          const reviewedFixtureAllowlist = new Set([
+            'packages/workspace-types/src/redact.test.ts',
+          ]);
+          const findings = [];
+          for (const relPath of tracked) {
+            if (reviewedFixtureAllowlist.has(relPath)) continue;
+            if (relPath.endsWith('.png') || relPath.endsWith('.jpg') || relPath.endsWith('.woff2') || relPath.endsWith('.ico')) continue;
+            let text;
+            try {
+              text = fs.readFileSync(relPath, 'utf8');
+            } catch {
+              continue;
+            }
+            for (const rule of rules) {
+              if (rule.pattern.test(text)) {
+                findings.push({ rule: rule.id, path: relPath });
+              }
+            }
+          }
+
+          const reportDir = (process.env.RUNNER_TEMP || '/tmp') + '/audit-reports';
+          fs.mkdirSync(reportDir, { recursive: true });
+          fs.writeFileSync(reportDir + '/secret-scan.json', JSON.stringify({ ok: findings.length === 0, findings }, null, 2) + '\n');
+          if (findings.length > 0) {
+            console.error('Secret scan failed:', findings);
+            process.exit(1);
+          }
+          console.log(`secret-scan: PASS files=${tracked.length} findings=0`);
+          NODE
+
+      - name: Lint GitHub Actions workflows
+        run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('node:fs');
+            const yaml = require('yaml');
+            for (const f of fs.readdirSync('.github/workflows').filter((n) => /\.ya?ml$/.test(n))) {
+              const doc = yaml.parse(fs.readFileSync('.github/workflows/' + f, 'utf8'));
+              if (!doc || typeof doc !== 'object' || !doc.jobs) {
+                throw new Error('Invalid workflow YAML: ' + f);
+              }
+              console.log('workflow-lint: OK .github/workflows/' + f);
+            }
+          "
+          if command -v actionlint >/dev/null 2>&1; then
+            actionlint
+          fi
+
+      - name: Upload read-only publication audit reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: core-publication-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/audit-reports/
+          retention-days: 30

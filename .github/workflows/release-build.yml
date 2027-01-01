@@ -1,0 +1,537 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Core Release Build and Publish
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-hotfix.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'candidate (build/verify/sign only) or publish (promote staged digests without rebuilding)'
+        type: choice
+        required: true
+        default: candidate
+        options:
+          - candidate
+          - publish
+      release_tag:
+        description: 'Semver release tag (e.g. v1.0.0) for workflow_dispatch'
+        type: string
+        required: true
+      manifest_digest:
+        description: 'Expected sha256:<64-hex> digest of the staged release-manifest.json (required for mode=publish)'
+        type: string
+        required: false
+      candidate_run_id:
+        description: 'GitHub Actions run ID that produced the staged candidate artifacts (required for mode=publish)'
+        type: string
+        required: false
+
+# Default read-only permissions; promotion credentials are scoped exclusively to
+# the protected publish-immutable job (T021).
+permissions:
+  contents: read
+
+concurrency:
+  group: core-release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  PNPM_VERSION: '10.30.2'
+  STAGING_ARTIFACT_NAME: core-release-candidate-${{ github.run_id }}
+  SIGNED_ARTIFACT_NAME: core-release-signed-manifest-${{ github.run_id }}
+
+jobs:
+  build-and-attest:
+    name: Build digest-addressed artifacts, SBOM, and provenance
+    if: github.event_name == 'push' || inputs.mode == 'candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      release_version: ${{ steps.meta.outputs.release_version }}
+      source_commit: ${{ steps.meta.outputs.source_commit }}
+      core_web_build_digest: ${{ steps.web_bundle.outputs.digest }}
+      chart_digest: ${{ steps.chart.outputs.digest }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-hotfix\.[0-9]+)?)$ ]]; then
+            echo "::error::Invalid release tag: $TAG"
+            exit 1
+          fi
+          VERSION="${BASH_REMATCH[1]}"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "source_commit=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2
+
+      - name: Prepare staging directory
+        run: mkdir -p release-staging/images release-staging/sbom release-staging/provenance release-staging/bundles release-staging/charts
+
+      - name: Build and push digest-addressed OCI images to staging
+        id: oci_images
+        env:
+          STAGING_REGISTRY: ${{ vars.STAGING_OCI_REGISTRY }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${STAGING_REGISTRY}" ]]; then
+            echo "::error::vars.STAGING_OCI_REGISTRY must be configured (no default registry fallback)."
+            exit 1
+          fi
+          for app in api web worker egress-gateway ingest; do
+            dockerfile="apps/${app}/Dockerfile"
+            image_ref="${STAGING_REGISTRY}/${app}"
+            meta_file="release-staging/images/${app}.metadata.json"
+            docker buildx build \
+              --file "${dockerfile}" \
+              --tag "${image_ref}:${RELEASE_TAG}-candidate" \
+              --metadata-file "${meta_file}" \
+              --sbom=true \
+              --provenance=mode=max \
+              --push \
+              .
+            digest="$(node -e "const m=require('./${meta_file}'); console.log(m['containerimage.digest'] || '');")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Missing immutable sha256 digest for ${app}: ${digest}"
+              exit 1
+            fi
+            echo "${image_ref}@${digest}" > "release-staging/images/${app}.digest"
+            echo "Built ${app} -> ${image_ref}@${digest}"
+          done
+
+      - name: Package core-web-build bundle (distinct from stock web image)
+        id: web_bundle
+        run: |
+          set -euo pipefail
+          pnpm --filter @headways/web build
+          bundle="release-staging/bundles/core-web-build-${{ steps.meta.outputs.release_version }}.tar.gz"
+          tar -czf "$bundle" -C apps/web build
+          digest="sha256:$(sha256sum "$bundle" | awk '{print $1}')"
+          echo "$digest" > release-staging/bundles/core-web-build.digest
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Packaged core-web-build bundle -> $digest"
+
+      - name: Package Helm umbrella chart
+        id: chart
+        run: |
+          set -euo pipefail
+          helm lint deploy/helm/headways
+          helm package deploy/helm/headways --version "${{ steps.meta.outputs.release_version }}" --destination release-staging/charts
+          chart_tgz="$(ls release-staging/charts/headways-*.tgz | head -n 1)"
+          digest="sha256:$(sha256sum "$chart_tgz" | awk '{print $1}')"
+          echo "$digest" > release-staging/charts/headways.digest
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Packaged Helm chart -> $chart_tgz ($digest)"
+
+      - name: Generate SPDX SBOMs for built artifacts
+        run: |
+          set -euo pipefail
+          if ! command -v syft >/dev/null 2>&1; then
+            echo "::error::syft is required to generate real SPDX SBOMs; refusing to emit stub SBOMs for a signed release."
+            exit 1
+          fi
+          for app in api web worker egress-gateway ingest; do
+            image_with_digest="$(cat "release-staging/images/${app}.digest")"
+            syft "registry:${image_with_digest}" -o "spdx-json=release-staging/sbom/${app}.spdx.json"
+          done
+
+      - name: Attest build provenance for core-web-build and Helm chart
+        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517140ec
+        with:
+          subject-path: |
+            release-staging/bundles/core-web-build-*.tar.gz
+            release-staging/charts/headways-*.tgz
+
+      - name: Generate unsigned release-manifest.json conforming to release/v1 schema
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.release_version }}
+          SOURCE_COMMIT: ${{ steps.meta.outputs.source_commit }}
+          CHART_DIGEST: ${{ steps.chart.outputs.digest }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const { createHash } = require('node:crypto');
+
+          const tag = process.env.RELEASE_TAG;
+          const version = process.env.RELEASE_VERSION;
+          const commit = process.env.SOURCE_COMMIT;
+          const chartDigest = process.env.CHART_DIGEST;
+          const authorizedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+          const strategyDigest = `sha256:${createHash('sha256').update(`${commit}:${tag}`).digest('hex')}`;
+
+          const apps = ['api', 'egress-gateway', 'ingest', 'web', 'worker'];
+          const components = apps.map((name) => ({
+            name,
+            changed: true,
+            image: fs.readFileSync(`release-staging/images/${name}.digest`, 'utf8').trim(),
+            sourcePath: `apps/${name}`,
+            sbom: `sbom/${name}.spdx.json`,
+            provenance: `provenance/${name}.intoto.jsonl`,
+          }));
+
+          const manifest = {
+            apiVersion: 'release.headways.dev/v1',
+            release: {
+              version,
+              tag,
+              sourceCommit: commit,
+              authorizedAt,
+              strategyCommit: commit,
+              strategyDigest,
+            },
+            contracts: {
+              schema: '1.0.0',
+              deployment: '1.0.0',
+              controlPlane: '1.0.0',
+              extensionApi: '1.0.0',
+              archive: '1.0.0',
+            },
+            components,
+            migrations: [],
+            infrastructure: [
+              {
+                name: 'helm-headways',
+                moduleDigest: chartDigest,
+              },
+            ],
+            rollout: [
+              'preflight',
+              'backup',
+              'infrastructure',
+              'schema-expand',
+              'control-plane',
+              'data-plane',
+              'schema-contract',
+              'verify',
+            ],
+            recovery: {
+              guide: 'docs/operator-bootstrap-recovery.md',
+              rollbackCompatible: [],
+            },
+          };
+
+          fs.writeFileSync('release-staging/release-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+
+      - name: Upload staged candidate artifacts (not yet published)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ env.STAGING_ARTIFACT_NAME }}
+          path: release-staging/
+          retention-days: 14
+
+  verify-composition-and-audit:
+    name: Verify composition, boundaries, and publication evidence
+    needs: [build-and-attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download staged candidate artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ env.STAGING_ARTIFACT_NAME }}
+          path: release-staging
+
+      - name: Run repository boundary, licensing, classification, docs-assets, and public-context gates
+        run: |
+          set -euo pipefail
+          node scripts/check-boundary.mjs
+          node scripts/check-licensing.mjs
+          node scripts/check-classification.mjs
+          node scripts/check-docs-assets.mjs
+          node scripts/check-public-context.mjs
+
+      - name: Verify stock composition, digest reuse, and core-web-build isolation (T044a)
+        run: |
+          set -euo pipefail
+          bundle_digest="$(cat release-staging/bundles/core-web-build.digest)"
+          node scripts/release/verify-composition.ts \
+            --manifest release-staging/release-manifest.json \
+            --bundle-digest "${bundle_digest}" \
+            --strict
+
+      - name: Validate release evidence completeness (T185b)
+        run: |
+          set -euo pipefail
+          if [[ -d release-evidence ]]; then
+            node scripts/publication/check-release-evidence.ts --dir release-evidence
+          else
+            echo "No release-evidence directory present in candidate build; running checker self-tests."
+            node --test tests/publication/release-evidence.test.ts
+          fi
+
+  sign-and-stage-manifest:
+    name: Sign release manifest envelope (Ed25519)
+    needs: [build-and-attest, verify-composition-and-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: oss-release-sign
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      manifest_digest: ${{ steps.sign.outputs.manifest_digest }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download staged candidate artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ env.STAGING_ARTIFACT_NAME }}
+          path: release-staging
+
+      - name: Sign canonical release-manifest.json as detached Ed25519 envelope (T016)
+        id: sign
+        env:
+          RELEASE_SIGNING_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY_PEM }}
+          RELEASE_SIGNING_KEY_ID: ${{ vars.RELEASE_SIGNING_KEY_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RELEASE_SIGNING_KEY_PEM}" || -z "${RELEASE_SIGNING_KEY_ID}" ]]; then
+            echo "::error::RELEASE_SIGNING_KEY_PEM secret and RELEASE_SIGNING_KEY_ID var are required to sign release manifests."
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const { createHash, sign } = require('node:crypto');
+
+          function canonicalValue(value) {
+            if (value === null) return 'null';
+            if (typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+            if (Array.isArray(value)) return `[${value.map(canonicalValue).join(',')}]`;
+            const entries = Object.entries(value)
+              .filter(([, entry]) => entry !== undefined)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+            return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalValue(v)}`).join(',')}}`;
+          }
+
+          const manifest = JSON.parse(fs.readFileSync('release-staging/release-manifest.json', 'utf8'));
+          const canonical = canonicalValue(manifest);
+          const digest = `sha256:${createHash('sha256').update(canonical).digest('hex')}`;
+          const payload = Buffer.from(`release.headways.dev/v1\n${digest}\n${canonical}`, 'utf8');
+          const signatureValue = sign(null, payload, process.env.RELEASE_SIGNING_KEY_PEM).toString('base64');
+
+          const envelope = {
+            manifest,
+            digest,
+            signature: {
+              algorithm: 'ed25519',
+              keyId: process.env.RELEASE_SIGNING_KEY_ID,
+              value: signatureValue,
+            },
+          };
+
+          fs.writeFileSync('release-staging/release-manifest.signed.json', JSON.stringify(envelope, null, 2) + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `manifest_digest=${digest}\n`);
+          NODE
+
+      - name: Upload signed manifest envelope
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ env.SIGNED_ARTIFACT_NAME }}
+          path: release-staging/release-manifest.signed.json
+          retention-days: 30
+
+  publish-immutable:
+    name: Promote verified immutable digests without rebuilding
+    needs: [build-and-attest, verify-composition-and-audit, sign-and-stage-manifest]
+    if: always() && (github.event_name == 'push' || inputs.mode == 'publish') && (needs.sign-and-stage-manifest.result == 'success' || (inputs.mode == 'publish' && inputs.manifest_digest != '' && inputs.candidate_run_id != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Separated promotion identity: only this protected environment can write
+    # public registries or publish signed release manifests (T021, T190).
+    environment: oss-release
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - name: Validate promotion inputs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          EXPECTED_DIGEST: ${{ inputs.manifest_digest || needs.sign-and-stage-manifest.outputs.manifest_digest }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-hotfix\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid release tag: ${RELEASE_TAG}"
+            exit 1
+          fi
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" && "${MODE}" == "publish" ]]; then
+            if [[ ! "${CANDIDATE_RUN_ID}" =~ ^[0-9]+$ ]]; then
+              echo "::error::inputs.candidate_run_id must be a numeric workflow run ID for mode=publish."
+              exit 1
+            fi
+          fi
+          if [[ ! "${EXPECTED_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Expected manifest digest must match sha256:<64-hex> (got: ${EXPECTED_DIGEST})."
+            exit 1
+          fi
+
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Download staged artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-release-candidate-${{ inputs.candidate_run_id || github.run_id }}
+          path: release-staging
+          run-id: ${{ inputs.candidate_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download signed manifest envelope
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-release-signed-manifest-${{ inputs.candidate_run_id || github.run_id }}
+          path: release-staging
+          run-id: ${{ inputs.candidate_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify signed manifest digest and promote immutable OCI digests without rebuilding (T190)
+        env:
+          PUBLIC_REGISTRY: ${{ vars.PUBLIC_OCI_REGISTRY }}
+          EXPECTED_DIGEST: ${{ inputs.manifest_digest || needs.sign-and-stage-manifest.outputs.manifest_digest }}
+          RELEASE_TRUSTED_PUBLIC_KEY_PEM: ${{ vars.RELEASE_TRUSTED_PUBLIC_KEY_PEM }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PUBLIC_REGISTRY}" ]]; then
+            echo "::error::vars.PUBLIC_OCI_REGISTRY must be configured (no default registry fallback)."
+            exit 1
+          fi
+          if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-hotfix\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid RELEASE_TAG: ${RELEASE_TAG}"
+            exit 1
+          fi
+          if [[ -z "${RELEASE_TRUSTED_PUBLIC_KEY_PEM}" ]]; then
+            echo "::error::vars.RELEASE_TRUSTED_PUBLIC_KEY_PEM is required to verify the release manifest signature."
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const { createHash, verify } = require('node:crypto');
+
+          function canonicalValue(value) {
+            if (value === null) return 'null';
+            if (typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+            if (Array.isArray(value)) return `[${value.map(canonicalValue).join(',')}]`;
+            const entries = Object.entries(value)
+              .filter(([, entry]) => entry !== undefined)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+            return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalValue(v)}`).join(',')}}`;
+          }
+
+          const trustedKey = process.env.RELEASE_TRUSTED_PUBLIC_KEY_PEM;
+          if (!trustedKey || !trustedKey.trim()) {
+            throw new Error('RELEASE_TRUSTED_PUBLIC_KEY_PEM must be configured for fail-closed verification');
+          }
+
+          const envelope = JSON.parse(fs.readFileSync('release-staging/release-manifest.signed.json', 'utf8'));
+          if (!envelope.signature || envelope.signature.algorithm !== 'ed25519') {
+            throw new Error('Release manifest signature must use ed25519 algorithm');
+          }
+          if (typeof envelope.signature.value !== 'string' || !envelope.signature.value.trim()) {
+            throw new Error('Release manifest signature value must be a non-empty base64 string');
+          }
+
+          const canonical = canonicalValue(envelope.manifest);
+          const computed = `sha256:${createHash('sha256').update(canonical).digest('hex')}`;
+          if (computed !== envelope.digest) {
+            throw new Error(`Manifest digest mismatch: computed ${computed}, envelope ${envelope.digest}`);
+          }
+          if (!process.env.EXPECTED_DIGEST || computed !== process.env.EXPECTED_DIGEST) {
+            throw new Error(`Manifest digest does not match expected ${process.env.EXPECTED_DIGEST}`);
+          }
+          const payload = Buffer.from(`release.headways.dev/v1\n${computed}\n${canonical}`, 'utf8');
+          const ok = verify(
+            null,
+            payload,
+            trustedKey,
+            Buffer.from(envelope.signature.value, 'base64'),
+          );
+          if (!ok) throw new Error('Ed25519 manifest signature verification failed');
+          console.log(`Verified signed release manifest ${envelope.manifest.release.tag} (${computed})`);
+          NODE
+
+          # Copy by immutable digest — never rebuild during promotion.
+          for app in api web worker egress-gateway ingest; do
+            src="$(cat "release-staging/images/${app}.digest")"
+            digest="${src##*@}"
+            dest="${PUBLIC_REGISTRY}/${app}@${digest}"
+            echo "Promoting immutable digest: ${src} -> ${dest}"
+            docker buildx imagetools create --tag "${PUBLIC_REGISTRY}/${app}:${RELEASE_TAG}" "${src}"
+          done
