@@ -145,6 +145,7 @@ export async function evaluateSourceEvents(
 
   for (let index = 0; index < input.events.length; index += 1) {
     const event = input.events[index];
+    if (!event) continue;
     let response: SemanticEvaluatorResponse;
     try {
       response = await input.semanticEvaluator.evaluate(event);

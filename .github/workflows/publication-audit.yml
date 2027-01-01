@@ -88,8 +88,12 @@ jobs:
             { id: 'GCP_API_KEY', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
           ];
 
+          const reviewedFixtureAllowlist = new Set([
+            'packages/workspace-types/src/redact.test.ts',
+          ]);
           const findings = [];
           for (const relPath of tracked) {
+            if (reviewedFixtureAllowlist.has(relPath)) continue;
             if (relPath.endsWith('.png') || relPath.endsWith('.jpg') || relPath.endsWith('.woff2') || relPath.endsWith('.ico')) continue;
             let text;
             try {
