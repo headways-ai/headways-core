@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: read
+      packages: write
       id-token: write
       attestations: write
     outputs:
@@ -99,7 +99,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Log in to staging OCI registry (GHCR)
+        if: startsWith(vars.STAGING_OCI_REGISTRY, 'ghcr.io/')
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare staging directory
         run: mkdir -p release-staging/images release-staging/sbom release-staging/provenance release-staging/bundles release-staging/charts
@@ -160,6 +168,12 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Packaged Helm chart -> $chart_tgz ($digest)"
 
+      - name: Install syft for SPDX SBOM generation
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin v1.18.1
+          syft version
+
       - name: Generate SPDX SBOMs for built artifacts
         run: |
           set -euo pipefail
@@ -173,7 +187,7 @@ jobs:
           done
 
       - name: Attest build provenance for core-web-build and Helm chart
-        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517140ec
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
         with:
           subject-path: |
             release-staging/bundles/core-web-build-*.tar.gz
@@ -291,7 +305,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ env.STAGING_ARTIFACT_NAME }}
-          path: release-staging
+          path: ${{ runner.temp }}/release-staging
 
       - name: Run repository boundary, licensing, classification, docs-assets, and public-context gates
         run: |
@@ -305,9 +319,9 @@ jobs:
       - name: Verify stock composition, digest reuse, and core-web-build isolation (T044a)
         run: |
           set -euo pipefail
-          bundle_digest="$(cat release-staging/bundles/core-web-build.digest)"
+          bundle_digest="$(cat "${RUNNER_TEMP}/release-staging/bundles/core-web-build.digest")"
           node scripts/release/verify-composition.ts \
-            --manifest release-staging/release-manifest.json \
+            --manifest "${RUNNER_TEMP}/release-staging/release-manifest.json" \
             --bundle-digest "${bundle_digest}" \
             --strict
 
