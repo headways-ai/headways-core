@@ -148,6 +148,7 @@ jobs:
         id: web_bundle
         run: |
           set -euo pipefail
+          pnpm --filter @headways/db db:generate
           pnpm --filter @headways/web build
           bundle="release-staging/bundles/core-web-build-${{ steps.meta.outputs.release_version }}.tar.gz"
           tar -czf "$bundle" -C apps/web build
